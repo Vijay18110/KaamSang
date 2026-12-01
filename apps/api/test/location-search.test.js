@@ -15,4 +15,6 @@ test('locality search limits jobs and matches worker service areas without leaki
  r=await request(app).get('/api/v1/listings').query({lat:'26.891',lng:'80.994',radiusKm:'1'}).expect(200);assert.deepEqual(r.body.data.map(x=>x.id),['a']);assert.equal(r.body.data[0].location,undefined);
  await request(app).get('/api/v1/work-posts').query({lat:'91',lng:'80',radiusKm:'1'}).expect(400);
  await request(app).get('/api/v1/listings').query({lat:'26',radiusKm:'1'}).expect(400);
+ await request(app).get('/api/v1/locations/reverse').query({lat:'91',lng:'80'}).expect(400);
+ if(!process.env.LOCATIONIQ_API_KEY)await request(app).get('/api/v1/locations/reverse').query({lat:'26.891',lng:'80.994'}).expect(503);
 });

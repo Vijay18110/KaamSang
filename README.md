@@ -77,3 +77,7 @@ The API supports exact, case-insensitive city and locality matching, including n
 ### Nearby map search
 
 The location drawer selects a coordinate using the map or browser geolocation and searches within a selectable 1–100 km radius. Only jobs and skills whose owners explicitly saved a map pin are returned; older records need their owners to add one. Public search responses do not expose stored coordinates. Distance search currently uses the chosen radius, not per-worker service radii or distance ordering.
+
+### Address labels
+
+When the user requests current location, the browser sends device coordinates directly to BigDataCloud to resolve the city and locality. Use follows its client-side current-location fair use policy. Arbitrary map pin lookup uses the optional server-side `LOCATIONIQ_API_KEY`; without it, the pin and nearby search still work but the address name is unavailable. Coordinates used for map pin lookup are sent to LocationIQ when configured.
