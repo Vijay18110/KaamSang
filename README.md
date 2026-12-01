@@ -69,3 +69,7 @@ Run `npm run seed:demo` followed by `npm run seed:everyday` to add clearly marke
 ### Authentication
 
 Login returns a 15-minute `accessToken` and a rotating `refreshToken` valid for up to 30 days. Send the access token as a Bearer token; POST the refresh token to `/api/v1/auth/refresh` to rotate both tokens. Logging out revokes that session. Existing sessions created before this change must sign in again. The web client stores tokens in browser local storage, so production deployment must mitigate XSS and use HTTPS; native apps should use secure platform storage.
+
+### Locality-based discovery
+
+The web client asks for a city/district and locality/village and limits results to exact, case-insensitive matches. Skill listings may also name additional service areas within the same city. Existing city-only posts and listings do not appear in locality-filtered results until their owners edit them to add a locality. The optional `city` and `locality` query parameters are documented in OpenAPI. Current matching is text-based; GPS, map selection, geospatial radius, remote-work discovery and cross-city service areas are not implemented.
