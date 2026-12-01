@@ -8,7 +8,8 @@
     "test": "node --test",
     "seed:demo": "node scripts/seed-demo.js",
     "seed:users": "node scripts/seed-users.js",
-    "seed:realistic": "node scripts/realistic-demo.js"
+    "seed:realistic": "node scripts/realistic-demo.js",
+    "seed:everyday": "node scripts/seed-everyday-jobs.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

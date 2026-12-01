@@ -61,3 +61,11 @@ Users may enter a phone number in E.164 format (for example, `+919876543210`) in
 Authentication and contact endpoints have basic in-process throttling; use shared rate limiting and a trusted proxy configuration for multi-instance production deployments.
 
 This is an early development foundation, not a production launch: see [MODULES.md](MODULES.md) for implemented and outstanding scope. Do not use real personal data until security, operations and deployment work is complete.
+
+### Everyday sample jobs
+
+Run `npm run seed:demo` followed by `npm run seed:everyday` to add clearly marked fictional urban and rural job examples. Re-running does not overwrite existing records.
+
+### Authentication
+
+Login returns a 15-minute `accessToken` and a rotating `refreshToken` valid for up to 30 days. Send the access token as a Bearer token; POST the refresh token to `/api/v1/auth/refresh` to rotate both tokens. Logging out revokes that session. Existing sessions created before this change must sign in again. The web client stores tokens in browser local storage, so production deployment must mitigate XSS and use HTTPS; native apps should use secure platform storage.

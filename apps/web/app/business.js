@@ -1,4 +1,5 @@
 'use client';
+import {apiFetch} from './auth-client';
 import {useEffect,useState} from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
@@ -6,7 +7,7 @@ const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
 const blank={name:'',businessType:'',city:'',description:''};
 export default function Business({token}){
  const [items,setItems]=useState([]),[form,setForm]=useState(blank),[editing,setEditing]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[invitations,setInvitations]=useState([]),[selected,setSelected]=useState(''),[members,setMembers]=useState([]),[inviteId,setInviteId]=useState(''),[inviteRole,setInviteRole]=useState('manager');
- async function call(path,method='GET',body){const r=await fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=r.status===204?{}:await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
+ async function call(path,method='GET',body){const r=await apiFetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=r.status===204?{}:await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
  async function refresh(){const [result,pending]=await Promise.all([call('/organizations'),call('/organization-invitations')]);setItems(result.data);setInvitations(pending.data)}
  async function loadMembers(orgId){try{const data=await call(`/organizations/${orgId}/members`);setSelected(orgId);setMembers(data.data)}catch(e){setNotice(e.message)}}
  async function respond(id,status){try{await call(`/organization-invitations/${id}/respond`,'POST',{status});await refresh();setNotice(`Invitation ${status}.`)}catch(e){setNotice(e.message)}}

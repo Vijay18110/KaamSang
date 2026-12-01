@@ -1,11 +1,12 @@
 'use client';
+import {apiFetch} from './auth-client';
 import {useEffect,useState} from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
 export default function Manage({token}){
  const [listings,setListings]=useState([]),[posts,setPosts]=useState([]),[edit,setEdit]=useState(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- async function call(path,method='GET',body){const res=await fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=res.status===204?{}:await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data;}
+ async function call(path,method='GET',body){const res=await apiFetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=res.status===204?{}:await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data;}
  async function refresh(){const [skills,work]=await Promise.all([call('/me/listings'),call('/me/work-posts')]);setListings(skills.data);setPosts(work.data)}
  useEffect(()=>{refresh().catch(e=>setNotice(e.message)).finally(()=>setLoading(false))},[token]);
  async function update(type,id,body){setBusy(true);try{await call(`/${type==='listing'?'listings':'work-posts'}/${id}`,'PATCH',body);await refresh();setEdit(null);setNotice('Changes saved.')}catch(e){setNotice(e.message)}finally{setBusy(false)}}

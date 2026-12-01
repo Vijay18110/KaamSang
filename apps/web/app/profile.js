@@ -1,11 +1,12 @@
 'use client';
+import {apiFetch} from './auth-client';
 import {useEffect,useState} from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
 export default function Profile({token}){
  const [profile,setProfile]=useState(null),[saved,setSaved]=useState([]),[blocked,setBlocked]=useState([]),[notice,setNotice]=useState(''),[slots,setSlots]=useState([]),[day,setDay]=useState('1'),[start,setStart]=useState('09:00'),[end,setEnd]=useState('17:00');
- async function call(path,method='GET',body){const r=await fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=r.status===204?{}:await r.json();if(!r.ok)throw Error(result.error||'Request failed');return result;}
+ async function call(path,method='GET',body){const r=await apiFetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=r.status===204?{}:await r.json();if(!r.ok)throw Error(result.error||'Request failed');return result;}
  useEffect(()=>{Promise.all([call('/me'),call('/saved'),call('/availability'),call('/blocks')]).then(([p,s,a,b])=>{setProfile(p);setSaved(s.data);setSlots(a.slots);setBlocked(b.data)}).catch(e=>setNotice(e.message))},[token]);
  async function save(e){e.preventDefault();try{const {name,bio='',city='',language='',phone='',phone_public=false,sms_enabled=false}=profile;setProfile(await call('/me','PATCH',{name,bio,city,language,phone,phonePublic:phone_public,smsEnabled:sms_enabled}));setNotice('Profile saved.')}catch(e){setNotice(e.message)}}
  async function saveSlots(next){try{const data=await call('/availability','PUT',{slots:next});setSlots(data.slots);setNotice('Availability saved.')}catch(e){setNotice(e.message)}}

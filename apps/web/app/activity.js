@@ -1,4 +1,5 @@
 'use client';
+import {apiFetch} from './auth-client';
 import {useEffect,useState} from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
@@ -6,7 +7,7 @@ import DateTimeField from './date-time-field';
 const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
 export default function Activity({token}){
  const [data,setData]=useState(null),[me,setMe]=useState(null),[error,setError]=useState(''),[contact,setContact]=useState(''),[review,setReview]=useState({id:'',rating:'5',text:''}),[notifications,setNotifications]=useState([]),[thread,setThread]=useState(null),[message,setMessage]=useState(''),[offer,setOffer]=useState(null),[saving,setSaving]=useState(false),[assignment,setAssignment]=useState(null),[history,setHistory]=useState(null),[cancellation,setCancellation]=useState(null);
- async function call(path,method='GET',body){const r=await fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=r.status===204?{}:await r.json();if(!r.ok)throw Error(result.error||'Request failed');return result;}
+ async function call(path,method='GET',body){const r=await apiFetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=r.status===204?{}:await r.json();if(!r.ok)throw Error(result.error||'Request failed');return result;}
  async function refresh(){try{const [a,m,n]=await Promise.all([call('/activity'),call('/me'),call('/notifications')]);setData(a);setMe(m);setNotifications(n.data);setError('')}catch(e){setError(e.message)}}
  useEffect(()=>{refresh()},[token]);
  async function action(path,body){try{await call(path,'POST',body);await refresh()}catch(e){setError(e.message)}}

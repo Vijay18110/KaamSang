@@ -12,6 +12,7 @@
     "build": "npm -w @kaamsang/web run build",
     "seed:demo": "npm -w @kaamsang/api run seed:demo",
     "seed:users": "npm -w @kaamsang/api run seed:users",
-    "seed:realistic": "npm -w @kaamsang/api run seed:realistic"
+    "seed:realistic": "npm -w @kaamsang/api run seed:realistic",
+    "seed:everyday": "npm -w @kaamsang/api run seed:everyday"
   }
 }
