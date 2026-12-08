@@ -1,5 +1,5 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useMemo, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
@@ -47,7 +47,7 @@ export default function Activity({ token }) {
       setNotifications(n.data || []);
       setError('');
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
@@ -60,7 +60,7 @@ export default function Activity({ token }) {
       await call(path, 'POST', body);
       await refresh();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
@@ -71,7 +71,7 @@ export default function Activity({ token }) {
       await Promise.all(unread.map((n) => call(`/notifications/${n.id}/read`, 'POST', {})));
       await refresh();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
@@ -326,10 +326,10 @@ export default function Activity({ token }) {
                       )}
                     </div>
                     <div className="row-actions">
-                      <button type="button" onClick={() => openHistory(x.id)}>
+                      <button type="button" data-tip="View status timeline" onClick={() => openHistory(x.id)}>
                         <History size={13} aria-hidden="true" /> History
                       </button>
-                      <button type="button" onClick={() => openThread(x.id)}>
+                      <button type="button" data-tip="Open booking messages" onClick={() => openThread(x.id)}>
                         <MessageSquare size={13} aria-hidden="true" /> Chat
                       </button>
                       {x.allow_negotiation !== false &&

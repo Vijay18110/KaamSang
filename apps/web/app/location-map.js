@@ -361,7 +361,13 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
   return (
     <div className="location-map-wrap">
       <div className="map-toolbar">
-        <button type="button" className="locate-button" onClick={locate} disabled={locating}>
+        <button
+          type="button"
+          className="locate-button"
+          data-tip="Detect your GPS location automatically"
+          onClick={locate}
+          disabled={locating}
+        >
           <LocateFixed size={16} aria-hidden="true" />
           <span>{locating ? 'Detecting GPS…' : 'Use current location'}</span>
         </button>
@@ -376,7 +382,12 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
         />
-        <button type="submit" disabled={searching || !searchText.trim()}>
+        <button
+          type="submit"
+          data-tip="Search this place on map"
+          data-tip-pos="left"
+          disabled={searching || !searchText.trim()}
+        >
           {searching ? '…' : 'Find'}
         </button>
       </form>
@@ -415,6 +426,8 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           <button
             type="button"
             aria-label="Zoom in"
+            data-tip="Zoom in"
+            data-tip-pos="left"
             onClick={() => map.current?.zoomIn()}
           >
             <Plus size={15} aria-hidden="true" />
@@ -422,6 +435,8 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           <button
             type="button"
             aria-label="Zoom out"
+            data-tip="Zoom out"
+            data-tip-pos="left"
             onClick={() => map.current?.zoomOut()}
           >
             <Minus size={15} aria-hidden="true" />
@@ -429,6 +444,8 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           <button
             type="button"
             aria-label="Center on selected pin"
+            data-tip="Center map on selected pin"
+            data-tip-pos="left"
             onClick={recenter}
             disabled={!Number.isFinite(value?.lat)}
           >

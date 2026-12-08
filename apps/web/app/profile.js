@@ -1,5 +1,5 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
@@ -168,7 +168,13 @@ export default function Profile({ token }) {
             <span>YOUR ACCOUNT ID (SHARE FOR TEAM INVITES)</span>
             <code>{profile.id}</code>
           </div>
-          <button type="button" className="copy-id-btn" onClick={copyAccountId}>
+          <button
+            type="button"
+            className="copy-id-btn"
+            data-tip="Copy your account ID to share with org owners"
+            data-tip-pos="left"
+            onClick={copyAccountId}
+          >
             {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
             <span>{copied ? 'Copied' : 'Copy ID'}</span>
           </button>

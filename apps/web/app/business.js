@@ -1,5 +1,5 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';

@@ -1,5 +1,5 @@
 'use client';
-import { apiFetch, saveSession, clearSession } from './auth-client';
+import { apiFetch, saveSession, clearSession, friendlyError } from './auth-client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Moderation from './moderation';
@@ -20,6 +20,8 @@ import {
   ClipboardList,
   Clock,
   Compass,
+  Eye,
+  EyeOff,
   HardHat,
   Heart,
   HeartHandshake,
@@ -87,6 +89,7 @@ export default function Home() {
   const [toast, setToast] = useState(null);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [selected, setSelected] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
@@ -554,7 +557,7 @@ export default function Home() {
       setDetailItem(null);
       pushToast('Account blocked. Manage blocks in Profile.');
     } catch (e) {
-      pushToast(e.message, 'error');
+      pushToast(friendlyError(e), 'error');
     }
   }
 
@@ -578,7 +581,7 @@ export default function Home() {
       });
       pushToast(alreadySaved ? 'Removed from saved skills.' : 'Skill saved to your profile.');
     } catch (e) {
-      pushToast(e.message, 'error');
+      pushToast(friendlyError(e), 'error');
     }
   }
 
@@ -589,6 +592,7 @@ export default function Home() {
         : {}
     );
     setFormError('');
+    setShowPassword(false);
     setModal(kind);
   };
 
@@ -713,7 +717,7 @@ export default function Home() {
         }
       }
     } catch (err) {
-      setFormError(err.message);
+      setFormError(friendlyError(err));
     } finally {
       setSubmitting(false);
     }
@@ -721,6 +725,38 @@ export default function Home() {
 
   const field = (name, label, placeholder, type = 'text', required = true, autoComplete) => {
     const inputId = `${uid}-${modal}-${name}`;
+    if (type === 'password') {
+      return (
+        <label htmlFor={inputId}>
+          <span>{label}</span>
+          <div className="password-field">
+            <input
+              id={inputId}
+              placeholder={placeholder}
+              type={showPassword ? 'text' : 'password'}
+              required={required}
+              autoComplete={autoComplete}
+              value={form[name] || ''}
+              onChange={(e) => setForm({ ...form, [name]: e.target.value })}
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              data-tip={showPassword ? 'Hide password' : 'Show password'}
+              data-tip-pos="left"
+              onClick={() => setShowPassword((v) => !v)}
+            >
+              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+            </button>
+          </div>
+          {modal === 'auth/register' && (
+            <small className="field-hint">Use 8–128 characters to keep your account secure.</small>
+          )}
+        </label>
+      );
+    }
     return (
       <label htmlFor={inputId}>
         <span>{label}</span>
@@ -781,6 +817,8 @@ export default function Home() {
               type="button"
               className="location-pill"
               onClick={() => setAreaOpen(true)}
+              data-tip="Change city, map pin & search radius"
+              data-tip-pos="bottom"
               aria-label={`Change search area, currently ${areaLabel}`}
             >
               <MapPin size={15} aria-hidden="true" />
@@ -792,14 +830,26 @@ export default function Home() {
 
           <nav className="header-actions" aria-label="Primary">
             {isAdmin && (
-              <button type="button" className="text-btn" onClick={() => setModeration(true)}>
+              <button
+                type="button"
+                className="text-btn"
+                data-tip="Review safety reports"
+                data-tip-pos="bottom"
+                onClick={() => setModeration(true)}
+              >
                 <ShieldAlert size={15} aria-hidden="true" />
                 Reports
               </button>
             )}
             {token && (
               <>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/activity')}>
+                <button
+                  type="button"
+                  className="text-btn"
+                  data-tip="Bookings, applications & notifications"
+                  data-tip-pos="bottom"
+                  onClick={() => router.push('/dashboard/activity')}
+                >
                   <Activity size={15} aria-hidden="true" />
                   Activity
                   {unreadCount > 0 && (
@@ -808,24 +858,54 @@ export default function Home() {
                     </span>
                   )}
                 </button>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/posts')}>
+                <button
+                  type="button"
+                  className="text-btn"
+                  data-tip="Edit or pause your listings & jobs"
+                  data-tip-pos="bottom"
+                  onClick={() => router.push('/dashboard/posts')}
+                >
                   <ClipboardList size={15} aria-hidden="true" />
                   My posts
                 </button>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/business')}>
+                <button
+                  type="button"
+                  className="text-btn"
+                  data-tip="Organizations & team hiring"
+                  data-tip-pos="bottom"
+                  onClick={() => router.push('/dashboard/business')}
+                >
                   <Building2 size={15} aria-hidden="true" />
                   Business
                 </button>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/profile')}>
+                <button
+                  type="button"
+                  className="text-btn"
+                  data-tip="Personal profile, phone & schedule"
+                  data-tip-pos="bottom"
+                  onClick={() => router.push('/dashboard/profile')}
+                >
                   <UserRound size={15} aria-hidden="true" />
                   Profile
                 </button>
               </>
             )}
-            <button type="button" className="text-btn" onClick={() => (token ? logout() : open('auth/login'))}>
+            <button
+              type="button"
+              className="text-btn"
+              data-tip={token ? 'Sign out of your account' : 'Sign in to post, apply or book'}
+              data-tip-pos="bottom"
+              onClick={() => (token ? logout() : open('auth/login'))}
+            >
               {token ? 'Sign out' : 'Log in'}
             </button>
-            <button type="button" className="button dark small" onClick={() => open(token ? 'listing' : 'auth/register')}>
+            <button
+              type="button"
+              className="button dark small"
+              data-tip={token ? 'Publish a new skill listing' : 'Create a free KaamSang account'}
+              data-tip-pos="bottom-left"
+              onClick={() => open(token ? 'listing' : 'auth/register')}
+            >
               {token ? 'Add skill' : 'Get started'}
               <ArrowUpRight size={15} aria-hidden="true" />
             </button>
@@ -835,6 +915,8 @@ export default function Home() {
             type="button"
             className="menu-toggle"
             aria-label="Open navigation menu"
+            data-tip="Open menu"
+            data-tip-pos="left"
             aria-expanded={menuOpen}
             aria-controls="mobile-drawer"
             onClick={openMobileDrawer}
@@ -1052,6 +1134,7 @@ export default function Home() {
                     <button
                       key={km}
                       type="button"
+                      data-tip={`Search within ${km} km`}
                       className={(area.radiusKm || 10) === km ? 'is-active' : ''}
                       onClick={() => changeRadiusQuick(km)}
                     >
@@ -1101,6 +1184,7 @@ export default function Home() {
                   type="button"
                   className="search-clear"
                   aria-label="Clear search text"
+                  data-tip="Clear search"
                   onClick={() => {
                     setQuery('');
                     setSubmitted('');
@@ -1374,6 +1458,7 @@ export default function Home() {
                   type="button"
                   className={viewMode === 'grid' ? 'is-active' : ''}
                   aria-label="Grid view"
+                  data-tip="Grid view"
                   aria-pressed={viewMode === 'grid'}
                   onClick={() => setViewMode('grid')}
                 >
@@ -1383,6 +1468,8 @@ export default function Home() {
                   type="button"
                   className={viewMode === 'list' ? 'is-active' : ''}
                   aria-label="Compact list view"
+                  data-tip="Compact list view"
+                  data-tip-pos="left"
                   aria-pressed={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
                 >
@@ -1520,7 +1607,11 @@ export default function Home() {
                         <small> / {item.rate_type || item.work_type}</small>
                       </div>
                       {item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (
-                        <a className="card-call-pill" href={`tel:${item.contact_phone}`}>
+                        <a
+                          className="card-call-pill"
+                          data-tip="Call directly with your phone app"
+                          href={`tel:${item.contact_phone}`}
+                        >
                           <Phone size={13} aria-hidden="true" />
                           Call
                         </a>
@@ -1533,6 +1624,7 @@ export default function Home() {
                           <button
                             type="button"
                             className="card-primary"
+                            data-tip="Send a booking request with date & terms"
                             onClick={() => {
                               setSelected(item);
                               requireAuth('booking');
@@ -1541,13 +1633,19 @@ export default function Home() {
                             Request booking
                             <ArrowRight size={14} aria-hidden="true" />
                           </button>
-                          <button type="button" onClick={() => openDetails(item)}>
+                          <button
+                            type="button"
+                            data-tip="View full description & reviews"
+                            onClick={() => openDetails(item)}
+                          >
                             Details
                           </button>
                           <button
                             type="button"
                             className={`icon-action ${isSaved ? 'is-saved' : ''}`}
                             aria-label={isSaved ? 'Remove from saved skills' : 'Save skill'}
+                            data-tip={isSaved ? 'Remove from saved skills' : 'Save skill for later'}
+                            data-tip-pos="left"
                             aria-pressed={isSaved}
                             onClick={() => toggleSaveListing(item)}
                           >
@@ -1559,6 +1657,7 @@ export default function Home() {
                           <button
                             type="button"
                             className="card-primary"
+                            data-tip="Apply to this job opportunity"
                             onClick={() => {
                               setSelected(item);
                               requireAuth('apply');
@@ -1567,14 +1666,20 @@ export default function Home() {
                             Apply now
                             <ArrowRight size={14} aria-hidden="true" />
                           </button>
-                          <button type="button" onClick={() => openDetails(item)}>
+                          <button
+                            type="button"
+                            data-tip="View full job details & reviews"
+                            onClick={() => openDetails(item)}
+                          >
                             Details
                           </button>
                         </>
                       )}
 
                       <details className="card-more">
-                        <summary aria-label="More options">•••</summary>
+                        <summary aria-label="More options" data-tip="More actions" data-tip-pos="left">
+                          •••
+                        </summary>
                         <div>
                           {tab === 'people' && (
                             <button
@@ -1706,7 +1811,13 @@ export default function Home() {
       {toast && (
         <div className={`ks-toast ${toast.tone}`} role="status" aria-live="polite">
           <span>{toast.text}</span>
-          <button type="button" aria-label="Dismiss message" onClick={() => setToast(null)}>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            data-tip="Dismiss"
+            data-tip-pos="left"
+            onClick={() => setToast(null)}
+          >
             <X size={14} aria-hidden="true" />
           </button>
         </div>
@@ -1733,6 +1844,8 @@ export default function Home() {
               type="button"
               className="area-drawer-close"
               aria-label="Close location panel"
+              data-tip="Close (Esc)"
+              data-tip-pos="left"
               onClick={() => closeDialogWithAnimation(areaDialogRef.current)}
             >
               <X size={19} aria-hidden="true" />
@@ -1928,6 +2041,7 @@ export default function Home() {
           setModal('');
           setPendingAction('');
           setFormError('');
+          setShowPassword(false);
         }}
         eyebrow="LET’S GET STARTED"
         title={modalTitle}
@@ -2091,6 +2205,7 @@ export default function Home() {
             onClick={() => {
               setModal(modal === 'auth/login' ? 'auth/register' : 'auth/login');
               setFormError('');
+              setShowPassword(false);
             }}
           >
             {modal === 'auth/login' ? 'New here? Create an account' : 'Already have an account? Log in'}

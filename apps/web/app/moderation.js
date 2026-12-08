@@ -1,5 +1,5 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
 import ModalDialog from './ui-dialog';
@@ -40,7 +40,7 @@ export default function Moderation({ token, onClose }) {
         }
       })
       .catch((e) => {
-        if (active) setNotice(e.message);
+        if (active) setNotice(friendlyError(e));
       })
       .finally(() => {
         if (active) setLoading(false);

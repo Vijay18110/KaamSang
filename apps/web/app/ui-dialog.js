@@ -134,6 +134,8 @@ export default function ModalDialog({
           type="button"
           className="ks-modal-close"
           aria-label="Close dialog"
+          data-tip="Close (Esc)"
+          data-tip-pos="left"
           onClick={requestClose}
         >
           <X size={18} aria-hidden="true" />

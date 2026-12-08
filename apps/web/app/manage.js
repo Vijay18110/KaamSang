@@ -1,5 +1,5 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
@@ -39,7 +39,7 @@ export default function Manage({ token }) {
 
   useEffect(() => {
     refresh()
-      .catch((e) => setNotice(e.message))
+      .catch((e) => setNotice(friendlyError(e)))
       .finally(() => setLoading(false));
   }, [token]);
 
@@ -51,7 +51,7 @@ export default function Manage({ token }) {
       setEdit(null);
       setNotice('Changes saved.');
     } catch (e) {
-      setNotice(e.message);
+      setNotice(friendlyError(e));
     } finally {
       setBusy(false);
     }
