@@ -311,6 +311,13 @@ export default function Activity({ token }) {
                       </p>
                       {x.description && <small>Work: {x.description}</small>}
                       {x.location && <small>Location: {x.location}</small>}
+                      {(x.contact_phone || x.requester_code) && (
+                        <small>
+                          {[x.requester_code ? `Member ID: ${x.requester_code}` : '', x.contact_phone ? `Mobile: ${x.contact_phone}` : '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </small>
+                      )}
                       <small className="row-meta-line">
                         <span className={`status-pill status-${x.status}`}>{x.status.replaceAll('_', ' ')}</span>
                         {x.post_id && <span> · Work assignment</span>}

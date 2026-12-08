@@ -4,15 +4,16 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Moderation from './moderation';
 import Select from './select';
-import DateTimeField from './date-time-field';
 import LocationMap, { QUICK_CITIES } from './location-map';
 import ModalDialog, { closeDialogWithAnimation } from './ui-dialog';
 import GlassNav from './glass-nav';
+import ActionModalForm from './action-modal-form';
 import {
   Activity,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  Award,
   Bell,
   BookOpen,
   BriefcaseBusiness,
@@ -22,8 +23,6 @@ import {
   ClipboardList,
   Clock,
   Compass,
-  Eye,
-  EyeOff,
   HardHat,
   Heart,
   HeartHandshake,
@@ -89,12 +88,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [modal, setModal] = useState('');
-  const [form, setForm] = useState({});
   const [token, setToken] = useState('');
+  const [me, setMe] = useState(null);
   const [toast, setToast] = useState(null);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const [selected, setSelected] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
@@ -215,6 +213,7 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     if (!token) {
+      setMe(null);
       setIsAdmin(false);
       setUnreadCount(0);
       setOrganizations([]);
@@ -235,13 +234,17 @@ export default function Home() {
     ])
       .then(([user, notifRes, orgRes, savedRes]) => {
         if (!active) return;
+        setMe(user || null);
         setIsAdmin(Boolean(user?.is_admin));
         setUnreadCount((notifRes?.data || []).filter((n) => !n.read).length);
         setOrganizations(orgRes?.data || []);
         setSavedIds(new Set((savedRes?.data || []).map((s) => s.id)));
       })
       .catch(() => {
-        if (active) setIsAdmin(false);
+        if (active) {
+          setMe(null);
+          setIsAdmin(false);
+        }
       });
     return () => {
       active = false;
@@ -664,13 +667,7 @@ export default function Home() {
   }
 
   const open = (kind) => {
-    setForm(
-      ['listing', 'post'].includes(kind) && Number.isFinite(area?.lat) && Number.isFinite(area?.lng)
-        ? { useMapPin: true, city: area.city || '', locality: area.locality || '' }
-        : {}
-    );
     setFormError('');
-    setShowPassword(false);
     setModal(kind);
   };
 
@@ -682,69 +679,37 @@ export default function Home() {
     }
   };
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submitModalPayload(payload) {
     setFormError('');
     setSubmitting(true);
 
     let path = modal;
-    let body = { ...form };
-    if (modal === 'listing') {
-      path = 'listings';
-      body.rate = Number(body.rate);
-      body.serviceAreas = (body.serviceAreas || '')
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean);
-    }
-    if (['listing', 'post'].includes(modal)) {
-      if (body.useMapPin && Number.isFinite(area?.lat) && Number.isFinite(area?.lng)) {
-        body.location = { lat: area.lat, lng: area.lng };
-      }
-      delete body.useMapPin;
-    }
-    if (modal === 'post') {
-      path = 'work-posts';
-      body.budget = Number(body.budget);
-      body.headcount = Number(body.headcount || 1);
-      if (!body.organizationId) delete body.organizationId;
-    }
+    let body = { ...payload };
+    if (modal === 'listing') path = 'listings';
+    if (modal === 'post') path = 'work-posts';
     if (modal === 'report') {
       path = 'reports';
       body = {
         targetType: tab === 'people' ? 'listing' : 'work_post',
         targetId: selected.id,
-        reason: body.reason,
+        reason: payload.reason,
       };
     }
     if (modal === 'contact') {
       path = 'contact-requests';
-      body = { listingId: selected.id, message: body.message };
+      body = { listingId: selected.id, message: payload.message };
     }
     if (modal === 'apply') {
       path = `work-posts/${selected.id}/applications`;
-      body = { message: body.message };
+      body = { message: payload.message };
     }
     if (modal === 'booking') {
       path = 'bookings';
-      body = {
-        listingId: selected.id,
-        startAt: new Date(body.startAt).toISOString(),
-        endAt: new Date(body.endAt).toISOString(),
-        description: body.description,
-        location: body.location,
-        allowNegotiation: body.allowNegotiation !== false,
-      };
+      body = { listingId: selected.id, ...payload };
     }
     if (modal === 'booking-work') {
       path = `work-posts/${selected.id}/booking-requests`;
-      body = {
-        startAt: new Date(body.startAt).toISOString(),
-        endAt: new Date(body.endAt).toISOString(),
-        description: body.description,
-        location: body.location,
-        allowNegotiation: body.allowNegotiation !== false,
-      };
+      body = { ...payload };
     }
 
     try {
@@ -762,11 +727,6 @@ export default function Home() {
       if (modal === 'auth/login') {
         saveSession(data);
         setToken(data.accessToken);
-        setForm(
-          ['listing', 'post'].includes(pendingAction) && Number.isFinite(area?.lat) && Number.isFinite(area?.lng)
-            ? { useMapPin: true, city: area.city || '', locality: area.locality || '' }
-            : {}
-        );
         const nextAction = pendingAction;
         const nextRoute = pendingRoute;
         setPendingAction('');
@@ -778,12 +738,20 @@ export default function Home() {
         }
       } else if (modal === 'auth/register') {
         setModal('auth/login');
-        pushToast('Account created! Please sign in.');
+        pushToast(`Account created! Your Member Code is ${data.user_code || ''}. Please sign in.`);
       } else {
+        if (['booking', 'booking-work'].includes(modal) && payload.saveToProfile && token) {
+          apiFetch(`${base}/me`, { headers: { Authorization: `Bearer ${token}` } })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((u) => {
+              if (u) setMe(u);
+            })
+            .catch(() => {});
+        }
         setModal('');
         setDetailItem(null);
         const msg = ['booking', 'booking-work'].includes(modal)
-          ? `Booking request sent. ${
+          ? `Booking request sent (ID: ${data.requester_code || me?.user_code || 'Verified'}). ${
               data.smsStatus === 'queued'
                 ? 'An SMS was queued for the recipient.'
                 : 'Track updates in My activity.'
@@ -805,56 +773,6 @@ export default function Home() {
       setSubmitting(false);
     }
   }
-
-  const field = (name, label, placeholder, type = 'text', required = true, autoComplete) => {
-    const inputId = `${uid}-${modal}-${name}`;
-    if (type === 'password') {
-      return (
-        <label htmlFor={inputId}>
-          <span>{label}</span>
-          <div className="password-field">
-            <input
-              id={inputId}
-              placeholder={placeholder}
-              type={showPassword ? 'text' : 'password'}
-              required={required}
-              autoComplete={autoComplete}
-              value={form[name] || ''}
-              onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              aria-pressed={showPassword}
-              data-tip={showPassword ? 'Hide password' : 'Show password'}
-              data-tip-pos="left"
-              onClick={() => setShowPassword((v) => !v)}
-            >
-              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
-            </button>
-          </div>
-          {modal === 'auth/register' && (
-            <small className="field-hint">Use 8–128 characters to keep your account secure.</small>
-          )}
-        </label>
-      );
-    }
-    return (
-      <label htmlFor={inputId}>
-        <span>{label}</span>
-        <input
-          id={inputId}
-          placeholder={placeholder}
-          type={type}
-          required={required}
-          autoComplete={autoComplete}
-          value={form[name] || ''}
-          onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-        />
-      </label>
-    );
-  };
 
   const areaLabel = area
     ? Number.isFinite(area.lat)
@@ -1629,13 +1547,18 @@ export default function Home() {
                     <div className="job-badges">
                       <span>
                         <MapPin size={13} aria-hidden="true" />
-                        {item.locality ? `${item.locality}, ` : ''}
-                        {item.city}
+                        {[item.locality, item.city, item.pincode].filter(Boolean).join(', ')}
                       </span>
                       <span>
                         <Clock size={13} aria-hidden="true" />
                         {item.rate_type || item.work_type}
                       </span>
+                      {tab === 'people' && Number.isFinite(item.provider_experience_years) && (
+                        <span>
+                          <Award size={13} aria-hidden="true" />
+                          {item.provider_experience_years} yrs exp
+                        </span>
+                      )}
                       {tab === 'work' && Number(item.headcount) > 1 && (
                         <span>
                           <Users size={13} aria-hidden="true" />
@@ -1982,10 +1905,16 @@ export default function Home() {
                 )}
               </div>
               <div>
-                <strong>{detailItem.provider_name || detailItem.hirer_name}</strong>
+                <strong>
+                  {detailItem.provider_name || detailItem.hirer_name}
+                  {(detailItem.provider_code || detailItem.hirer_code) && (
+                    <span className="detail-code-tag"> · {detailItem.provider_code || detailItem.hirer_code}</span>
+                  )}
+                </strong>
                 <span>
-                  {detailItem.locality ? `${detailItem.locality}, ` : ''}
-                  {detailItem.city}
+                  {[detailItem.address || detailItem.locality, detailItem.city, detailItem.state, detailItem.pincode, detailItem.country]
+                    .filter(Boolean)
+                    .join(', ')}
                 </span>
               </div>
               <div className="detail-price">
@@ -1995,6 +1924,29 @@ export default function Home() {
             </div>
 
             <p className="detail-desc">{detailItem.description}</p>
+
+            {(Number.isFinite(detailItem.provider_experience_years) ||
+              detailItem.experience_note ||
+              detailItem.provider_experiences?.length > 0) && (
+              <div className="detail-areas">
+                <strong>
+                  Work experience
+                  {Number.isFinite(detailItem.provider_experience_years)
+                    ? ` · ${detailItem.provider_experience_years} years`
+                    : ''}
+                </strong>
+                {detailItem.experience_note && <p className="field-hint">{detailItem.experience_note}</p>}
+                {Array.isArray(detailItem.provider_experiences) && detailItem.provider_experiences.length > 0 && (
+                  <div className="detail-area-chips">
+                    {detailItem.provider_experiences.slice(0, 4).map((exp) => (
+                      <span key={exp.id}>
+                        {exp.title} ({exp.years} yrs)
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {Array.isArray(detailItem.service_areas) && detailItem.service_areas.length > 0 && (
               <div className="detail-areas">
@@ -2104,7 +2056,6 @@ export default function Home() {
           setPendingAction('');
           setPendingRoute('');
           setFormError('');
-          setShowPassword(false);
         }}
         eyebrow="LET’S GET STARTED"
         title={modalTitle}
@@ -2117,174 +2068,20 @@ export default function Home() {
         }
         idPrefix="action-modal"
       >
-        <form
-          className={
-            ['booking', 'booking-work'].includes(modal)
-              ? 'booking-form'
-              : ['listing', 'post'].includes(modal)
-              ? 'wide-form-grid'
-              : undefined
-          }
-          onSubmit={submit}
-        >
-          {modal === 'auth/register' && field('name', 'Full name', 'Your full name', 'text', true, 'name')}
-          {modal.startsWith('auth/') && (
-            <>
-              {field('email', 'Email address', 'you@example.com', 'email', true, 'email')}
-              {field(
-                'password',
-                'Password',
-                'At least 8 characters',
-                'password',
-                true,
-                modal === 'auth/login' ? 'current-password' : 'new-password'
-              )}
-            </>
-          )}
-
-          {modal === 'report' && field('reason', 'Reason for reporting', 'Tell us what looks wrong')}
-          {['contact', 'apply'].includes(modal) &&
-            field('message', 'Your message', 'Introduce yourself and share relevant details')}
-
-          {['booking', 'booking-work'].includes(modal) && (
-            <>
-              <label>
-                <span>Work description</span>
-                <textarea
-                  required
-                  maxLength={2000}
-                  placeholder="What work needs to be done?"
-                  value={form.description || ''}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
-              </label>
-              <label>
-                <span>Work location</span>
-                <input
-                  required
-                  maxLength={200}
-                  placeholder="City, area or Remote"
-                  value={form.location || ''}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
-                />
-              </label>
-              <DateTimeField
-                label="Start"
-                required
-                value={form.startAt || ''}
-                onChange={(value) => setForm({ ...form, startAt: value })}
-              />
-              <DateTimeField
-                label="End"
-                required
-                value={form.endAt || ''}
-                onChange={(value) => setForm({ ...form, endAt: value })}
-              />
-              <label className="booking-toggle">
-                <input
-                  type="checkbox"
-                  checked={form.allowNegotiation !== false}
-                  onChange={(e) => setForm({ ...form, allowNegotiation: e.target.checked })}
-                />
-                <span>Allow the other person to negotiate terms &amp; amount</span>
-              </label>
-            </>
-          )}
-
-          {['listing', 'post'].includes(modal) && (
-            <>
-              {field('title', modal === 'listing' ? 'Skill title' : 'Work title', modal === 'listing' ? 'e.g. Home Electrician' : 'e.g. Need plumber for kitchen sink')}
-              {field('category', 'Category', 'e.g. Electrical, Plumbing, Dairy')}
-              {field('city', 'City or district', 'e.g. Lucknow')}
-              {field('locality', 'Locality or village', 'e.g. Gomti Nagar (226010)')}
-              {field(modal === 'listing' ? 'rate' : 'budget', modal === 'listing' ? 'Rate in ₹' : 'Budget in ₹', 'e.g. 500', 'number')}
-              <Select
-                showLabel
-                label={modal === 'listing' ? 'Rate type' : 'Work type'}
-                required
-                value={form[modal === 'listing' ? 'rateType' : 'workType'] || ''}
-                onChange={(value) => setForm({ ...form, [modal === 'listing' ? 'rateType' : 'workType']: value })}
-                options={[
-                  { value: '', label: `Choose ${modal === 'listing' ? 'rate' : 'work'} type`, disabled: true },
-                  ...(modal === 'listing'
-                    ? ['hour', 'day', 'project', 'month']
-                    : ['hourly', 'daily', 'project', 'part-time', 'full-time']
-                  ).map((x) => ({
-                    value: x,
-                    label: modal === 'listing' ? `Per ${x}` : x[0].toUpperCase() + x.slice(1),
-                  })),
-                ]}
-              />
-              {modal === 'listing' && (
-                <label className="span-full">
-                  <span>Other areas you serve (optional)</span>
-                  <input
-                    placeholder="e.g. Gomti Nagar, Aliganj"
-                    value={form.serviceAreas || ''}
-                    onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })}
-                  />
-                </label>
-              )}
-              {modal === 'post' && (
-                <>
-                  {field('headcount', 'People needed (default 1)', '1', 'number', false)}
-                  <label>
-                    <span>Posting as</span>
-                    <Select
-                      label="Posting as"
-                      value={form.organizationId || ''}
-                      onChange={(value) => setForm({ ...form, organizationId: value })}
-                      options={[
-                        { value: '', label: 'Individual' },
-                        ...organizations
-                          .filter((org) => org.role !== 'viewer')
-                          .map((org) => ({ value: org.id, label: org.name })),
-                      ]}
-                    />
-                  </label>
-                </>
-              )}
-              <label className="span-full">
-                <span>Description</span>
-                <textarea
-                  required
-                  rows={2}
-                  maxLength={2000}
-                  placeholder="Describe experience, tools, or work requirements..."
-                  value={form.description || ''}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
-              </label>
-              {Number.isFinite(area?.lat) && Number.isFinite(area?.lng) && (
-                <label className="booking-toggle span-full">
-                  <input
-                    type="checkbox"
-                    checked={form.useMapPin === true}
-                    onChange={(e) => setForm({ ...form, useMapPin: e.target.checked })}
-                  />
-                  <span>Use my selected map pin ({areaLabel}) so nearby search finds this</span>
-                </label>
-              )}
-            </>
-          )}
-
-          {formError && (
-            <p className="notice error" role="alert">
-              {formError}
-            </p>
-          )}
-
-          <button className="button dark" type="submit" disabled={submitting}>
-            {submitting
-              ? 'Please wait…'
-              : modal.startsWith('auth/')
-              ? 'Continue'
-              : ['contact', 'apply', 'booking', 'booking-work', 'report'].includes(modal)
-              ? 'Send request'
-              : 'Publish'}
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </form>
+        {modal && (
+          <ActionModalForm
+            key={modal}
+            modal={modal}
+            area={area}
+            areaLabel={areaLabel}
+            me={me}
+            token={token}
+            organizations={organizations}
+            submitting={submitting}
+            formError={formError}
+            onSubmitPayload={submitModalPayload}
+          />
+        )}
 
         {modal.startsWith('auth/') && (
           <button
@@ -2293,7 +2090,6 @@ export default function Home() {
             onClick={() => {
               setModal(modal === 'auth/login' ? 'auth/register' : 'auth/login');
               setFormError('');
-              setShowPassword(false);
             }}
           >
             {modal === 'auth/login' ? 'New here? Create an account' : 'Already have an account? Log in'}

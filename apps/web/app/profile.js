@@ -1,15 +1,32 @@
 'use client';
 import { apiFetch, friendlyError } from './auth-client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 import {
+  COVER_PRESETS,
+  FORM_RULES,
+  FormField,
+  cleanPhone,
+  getCoverStyle,
+} from './form-kit';
+import {
+  ArrowUpRight,
+  Award,
+  BadgeCheck,
+  BriefcaseBusiness,
   Camera,
   Check,
+  CheckCircle2,
+  Circle,
   Clock,
   Copy,
   Heart,
+  Image as ImageIcon,
+  Mail,
   MapPin,
+  Palette,
   Phone,
   Plus,
   ShieldBan,
@@ -22,6 +39,44 @@ const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+function compressImage(file, width, height) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      reject(new Error('Please choose a JPEG, PNG, or WebP photo.'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        const targetRatio = width / height;
+        const imgRatio = img.width / img.height;
+        let sx = 0;
+        let sy = 0;
+        let sw = img.width;
+        let sh = img.height;
+        if (imgRatio > targetRatio) {
+          sw = img.height * targetRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / targetRatio;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function Profile({ token }) {
   const [profile, setProfile] = useState(null);
   const [saved, setSaved] = useState([]);
@@ -33,10 +88,15 @@ export default function Profile({ token }) {
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('17:00');
   const [copied, setCopied] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [activeTab, setActiveTab] = useState('details');
-  const fileInputRef = useRef(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [activeTab, setActiveTab] = useState('overview');
+  const avatarInputRef = useRef(null);
+  const coverInputRef = useRef(null);
+
+  const personalForm = useForm({ mode: 'onChange', reValidateMode: 'onChange' });
+  const addressForm = useForm({ mode: 'onChange', reValidateMode: 'onChange' });
+  const expForm = useForm({ mode: 'onChange', reValidateMode: 'onChange' });
 
   async function call(path, method = 'GET', body) {
     const r = await apiFetch(base + path, {
@@ -52,10 +112,32 @@ export default function Profile({ token }) {
     return result;
   }
 
+  function syncFormsFromProfile(p) {
+    if (!p) return;
+    personalForm.reset({
+      name: p.name || '',
+      primarySkill: p.primary_skill || '',
+      experienceYears: p.experience_years ?? '',
+      language: p.language || '',
+      phone: p.phone || '',
+      bio: p.bio || '',
+      phonePublic: p.phone_public === true,
+      smsEnabled: p.sms_enabled === true,
+    });
+    addressForm.reset({
+      address: p.address || '',
+      city: p.city || '',
+      state: p.state || '',
+      pincode: p.pincode || '',
+      country: p.country || 'India',
+    });
+  }
+
   useEffect(() => {
     Promise.all([call('/me'), call('/saved'), call('/availability'), call('/blocks')])
       .then(([p, s, a, b]) => {
         setProfile(p);
+        syncFormsFromProfile(p);
         setSaved(s.data || []);
         setSlots(a.slots || []);
         setBlocked(b.data || []);
@@ -66,37 +148,142 @@ export default function Profile({ token }) {
       });
   }, [token]);
 
-  async function save(e) {
-    e.preventDefault();
-    setSaving(true);
+  async function savePersonal(values) {
     setNoticeError(false);
     try {
-      const {
-        name,
-        bio = '',
-        city = '',
-        language = '',
-        phone = '',
-        phone_public = false,
-        sms_enabled = false,
-      } = profile;
-      setProfile(
-        await call('/me', 'PATCH', {
-          name,
-          bio,
-          city,
-          language,
-          phone,
-          phonePublic: phone_public,
-          smsEnabled: sms_enabled,
-        })
-      );
-      setNotice('Profile updated successfully.');
+      const updated = await call('/me', 'PATCH', {
+        name: values.name.trim(),
+        primarySkill: (values.primarySkill || '').trim(),
+        experienceYears: values.experienceYears === '' ? null : Number(values.experienceYears),
+        language: (values.language || '').trim(),
+        phone: values.phone ? cleanPhone(values.phone) : '',
+        bio: (values.bio || '').trim(),
+        phonePublic: Boolean(values.phonePublic),
+        smsEnabled: Boolean(values.smsEnabled),
+      });
+      setProfile(updated);
+      syncFormsFromProfile(updated);
+      setNotice('Personal details saved.');
+      setActiveTab('overview');
     } catch (e) {
       setNoticeError(true);
       setNotice(friendlyError(e));
+    }
+  }
+
+  async function saveAddress(values) {
+    setNoticeError(false);
+    try {
+      const updated = await call('/me', 'PATCH', {
+        address: values.address.trim(),
+        city: values.city.trim(),
+        state: values.state.trim(),
+        pincode: values.pincode.trim(),
+        country: values.country.trim(),
+      });
+      setProfile(updated);
+      syncFormsFromProfile(updated);
+      setNotice('Communication address saved and ready for auto-fill.');
+      setActiveTab('overview');
+    } catch (e) {
+      setNoticeError(true);
+      setNotice(friendlyError(e));
+    }
+  }
+
+  async function addExperience(values) {
+    setNoticeError(false);
+    try {
+      const res = await call('/me/experiences', 'POST', {
+        title: values.title.trim(),
+        organization: (values.organization || '').trim(),
+        years: Number(values.years),
+        location: (values.location || '').trim(),
+        description: (values.description || '').trim(),
+      });
+      setProfile((prev) => (prev ? { ...prev, experiences: res.experiences || [] } : prev));
+      expForm.reset({ title: '', organization: '', years: '', location: '', description: '' });
+      setNotice('Work experience added to your profile.');
+    } catch (e) {
+      setNoticeError(true);
+      setNotice(friendlyError(e));
+    }
+  }
+
+  async function deleteExperience(expId) {
+    setNoticeError(false);
+    try {
+      const res = await call(`/me/experiences/${expId}`, 'DELETE');
+      setProfile((prev) => (prev ? { ...prev, experiences: res.experiences || [] } : prev));
+      setNotice('Experience removed.');
+    } catch (e) {
+      setNoticeError(true);
+      setNotice(friendlyError(e));
+    }
+  }
+
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingPhoto(true);
+    setNoticeError(false);
+    try {
+      const avatarDataUrl = await compressImage(file, 256, 256);
+      const res = await call('/me/avatar', 'POST', { avatarDataUrl });
+      setProfile((prev) => (prev ? { ...prev, avatar_url: res.avatar_url } : prev));
+      setNotice('Profile photo updated.');
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
     } finally {
-      setSaving(false);
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function removeAvatar() {
+    setUploadingPhoto(true);
+    setNoticeError(false);
+    try {
+      await call('/me/avatar', 'DELETE');
+      setProfile((prev) => (prev ? { ...prev, avatar_url: null } : prev));
+      setNotice('Profile photo removed.');
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function applyCoverUrl(coverUrl) {
+    setUploadingCover(true);
+    setNoticeError(false);
+    try {
+      const res = await call('/me/cover', 'POST', { coverUrl });
+      setProfile((prev) => (prev ? { ...prev, cover_url: res.cover_url } : prev));
+      setNotice('Cover theme updated.');
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
+    } finally {
+      setUploadingCover(false);
+    }
+  }
+
+  async function handleCoverFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingCover(true);
+    setNoticeError(false);
+    try {
+      const coverDataUrl = await compressImage(file, 1200, 380);
+      await applyCoverUrl(coverDataUrl);
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
+      setUploadingCover(false);
     }
   }
 
@@ -124,15 +311,16 @@ export default function Profile({ token }) {
     }
   }
 
-  async function copyAccountId() {
-    if (!profile?.id) return;
+  async function copyUserCode() {
+    const code = profile?.user_code || profile?.id;
+    if (!code) return;
     try {
-      await navigator.clipboard.writeText(profile.id);
+      await navigator.clipboard.writeText(code);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setNoticeError(true);
-      setNotice('Copy failed — select and copy your ID manually.');
+      setNotice('Copy failed — select and copy your code manually.');
     }
   }
 
@@ -160,69 +348,19 @@ export default function Profile({ token }) {
     }
   }
 
-  function compressAvatar(file) {
-    return new Promise((resolve, reject) => {
-      if (!file || !/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
-        reject(new Error('Please choose a JPEG, PNG, or WebP photo.'));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Could not read the selected image.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Invalid image file.'));
-        img.onload = () => {
-          const size = 256;
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          const minSide = Math.min(img.width, img.height);
-          const sx = (img.width - minSide) / 2;
-          const sy = (img.height - minSide) / 2;
-          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-          resolve(dataUrl);
-        };
-        img.src = String(reader.result || '');
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function handleAvatarChange(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploadingPhoto(true);
-    setNoticeError(false);
-    try {
-      const avatarDataUrl = await compressAvatar(file);
-      const res = await call('/me/avatar', 'POST', { avatarDataUrl });
-      setProfile((prev) => (prev ? { ...prev, avatar_url: res.avatar_url } : prev));
-      setNotice('Profile photo updated.');
-    } catch (err) {
-      setNoticeError(true);
-      setNotice(friendlyError(err));
-    } finally {
-      setUploadingPhoto(false);
-    }
-  }
-
-  async function removeAvatar() {
-    setUploadingPhoto(true);
-    setNoticeError(false);
-    try {
-      await call('/me/avatar', 'DELETE');
-      setProfile((prev) => (prev ? { ...prev, avatar_url: null } : prev));
-      setNotice('Profile photo removed.');
-    } catch (err) {
-      setNoticeError(true);
-      setNotice(friendlyError(err));
-    } finally {
-      setUploadingPhoto(false);
-    }
-  }
+  const strengthChecks = useMemo(() => {
+    if (!profile) return { pct: 0, items: [] };
+    const hasAddress = Boolean(profile.address && profile.city && profile.state && profile.pincode && profile.country);
+    const items = [
+      { label: 'Profile photo', done: Boolean(profile.avatar_url) },
+      { label: 'Mobile number', done: Boolean(profile.phone) },
+      { label: 'Communication address', done: hasAddress },
+      { label: 'Work experience', done: (profile.experiences?.length || 0) > 0 || Number.isFinite(profile.experience_years) },
+      { label: 'Weekly availability', done: slots.length > 0 },
+    ];
+    const doneCount = items.filter((x) => x.done).length;
+    return { pct: Math.round((doneCount / items.length) * 100), items };
+  }, [profile, slots]);
 
   const initials = (profile?.name || 'U')
     .split(/\s+/)
@@ -230,11 +368,15 @@ export default function Profile({ token }) {
     .map((w) => w.charAt(0).toUpperCase())
     .join('');
 
+  const pErrors = personalForm.formState.errors;
+  const aErrors = addressForm.formState.errors;
+  const eErrors = expForm.formState.errors;
+
   return (
     <DashboardShell
       section="profile"
-      title="Profile"
-      description="Manage your public profile, contact settings, and weekly schedule."
+      title="Your profile"
+      description="Manage your identity code, photo & cover, saved address, and work experience."
     >
       {notice && (
         <p className={`notice ${noticeError ? 'error' : ''}`} role="status">
@@ -242,292 +384,741 @@ export default function Profile({ token }) {
         </p>
       )}
 
-      {profile && (
-        <div className="profile-hero-card">
-          <div className="profile-hero-main">
-            <div className="profile-avatar-wrap">
-              <div className="profile-avatar-lg">
-                {profile.avatar_url ? (
-                  <img src={profile.avatar_url} alt={`${profile.name} profile photo`} />
-                ) : (
-                  <span aria-hidden="true">{initials}</span>
-                )}
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="visually-hidden"
-                aria-label="Upload profile photo"
-                onChange={handleAvatarChange}
-              />
-              <button
-                type="button"
-                className="avatar-upload-btn"
-                disabled={uploadingPhoto}
-                aria-label={profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
-                data-tip={uploadingPhoto ? 'Uploading…' : profile.avatar_url ? 'Change photo' : 'Upload photo'}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Camera size={14} aria-hidden="true" />
-              </button>
-              {profile.avatar_url && (
-                <button
-                  type="button"
-                  className="avatar-remove-btn"
-                  disabled={uploadingPhoto}
-                  aria-label="Remove profile photo"
-                  data-tip="Remove photo"
-                  onClick={removeAvatar}
-                >
-                  <X size={12} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-            <div className="profile-hero-info">
-              <h2>{profile.name}</h2>
-              <p>{profile.bio?.trim() || 'Add a short bio so people know what skills or work you offer.'}</p>
-              <div className="profile-meta-pills">
-                {profile.city && (
-                  <span>
-                    <MapPin size={13} aria-hidden="true" /> {profile.city}
-                  </span>
-                )}
-                {profile.phone && (
-                  <span>
-                    <Phone size={13} aria-hidden="true" /> {profile.phone}
-                  </span>
-                )}
-                <span>
-                  <Clock size={13} aria-hidden="true" /> {slots.length} weekly slots
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="profile-id-pill">
-            <div>
-              <small>ACCOUNT ID</small>
-              <code>{profile.id}</code>
-            </div>
-            <button
-              type="button"
-              className="copy-id-btn"
-              data-tip="Copy account ID for team invites"
-              data-tip-pos="left"
-              onClick={copyAccountId}
-            >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              <span>{copied ? 'Copied!' : 'Copy'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="segmented-tabs" role="tablist" aria-label="Profile sections">
-        {[
-          ['details', 'Personal Info', null, UserRound],
-          ['schedule', 'Schedule', slots.length, Clock],
-          ['saved', 'Saved', saved.length, Heart],
-          ['blocked', 'Blocked', blocked.length, ShieldBan],
-        ].map(([key, label, count, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === key}
-            className={activeTab === key ? 'is-active' : ''}
-            onClick={() => setActiveTab(key)}
-          >
-            <Icon size={14} aria-hidden="true" />
-            <span>{label}</span>
-            {count !== null && <em>{count}</em>}
-          </button>
-        ))}
-      </div>
-
       {!profile ? (
         <p className="activity-empty">Loading your profile…</p>
       ) : (
         <>
+          <section className="profile-banner-card">
+            <div className="profile-cover" style={getCoverStyle(profile.cover_url)}>
+              <span className="profile-cover-kicker">YOUR KAAMSANG PROFILE</span>
+              <button
+                type="button"
+                className="cover-customize-btn"
+                onClick={() => setActiveTab('media')}
+              >
+                <Palette size={14} aria-hidden="true" />
+                <span>Customize cover</span>
+              </button>
+            </div>
+
+            <div className="profile-banner-body">
+              <div className="profile-banner-identity">
+                <div className="profile-avatar-wrap profile-avatar-overlap">
+                  <div className="profile-avatar-lg">
+                    {profile.avatar_url ? (
+                      <img src={profile.avatar_url} alt={`${profile.name} profile photo`} />
+                    ) : (
+                      <span aria-hidden="true">{initials}</span>
+                    )}
+                  </div>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="visually-hidden"
+                    aria-label="Upload profile photo"
+                    onChange={handleAvatarChange}
+                  />
+                  <button
+                    type="button"
+                    className="avatar-upload-btn"
+                    disabled={uploadingPhoto}
+                    aria-label={profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
+                    data-tip={uploadingPhoto ? 'Uploading…' : profile.avatar_url ? 'Change photo' : 'Upload photo'}
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
+                    <Camera size={14} aria-hidden="true" />
+                  </button>
+                  {profile.avatar_url && (
+                    <button
+                      type="button"
+                      className="avatar-remove-btn"
+                      disabled={uploadingPhoto}
+                      aria-label="Remove profile photo"
+                      data-tip="Remove photo"
+                      onClick={removeAvatar}
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="profile-banner-meta">
+                  <div className="profile-name-row">
+                    <h2>{profile.name}</h2>
+                    <BadgeCheck size={19} className="verified-tick" aria-label="Verified member" />
+                    {profile.user_code && (
+                      <button
+                        type="button"
+                        className="member-code-chip"
+                        data-tip="Click to copy your reusable Member Code"
+                        onClick={copyUserCode}
+                      >
+                        <span>{profile.user_code}</span>
+                        {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                      </button>
+                    )}
+                  </div>
+                  <p className="profile-account-sub">
+                    {profile.primary_skill
+                      ? `${profile.primary_skill}${
+                          Number.isFinite(profile.experience_years) ? ` · ${profile.experience_years} yrs exp.` : ''
+                        }`
+                      : 'KaamSang member account'}
+                  </p>
+                  <p className="profile-location-sub">
+                    <MapPin size={13} aria-hidden="true" />
+                    <span>
+                      {[profile.city, profile.state, profile.country].filter(Boolean).join(', ') ||
+                        'Add your city & state in Address'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="profile-subnav" role="tablist" aria-label="Profile sections">
+                {[
+                  ['overview', 'Overview', UserRound],
+                  ['media', 'Photo & cover', ImageIcon],
+                  ['details', 'Personal details', Award],
+                  ['address', 'Address', MapPin],
+                  ['experience', 'Experience', BriefcaseBusiness],
+                  ['schedule', 'Schedule', Clock],
+                  ['saved', `Saved (${saved.length})`, Heart],
+                  ['blocked', `Blocked (${blocked.length})`, ShieldBan],
+                ].map(([key, label, Icon]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === key}
+                    className={`profile-subnav-tab ${activeTab === key ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab(key)}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {activeTab === 'overview' && (
+            <div className="profile-overview-grid">
+              <aside className="profile-overview-left">
+                <section className="profile-info-card">
+                  <div className="profile-card-head">
+                    <h3>Profile strength</h3>
+                    <strong className="strength-pct">{strengthChecks.pct}%</strong>
+                  </div>
+                  <div className="strength-bar-track" aria-hidden="true">
+                    <span style={{ width: `${strengthChecks.pct}%` }} />
+                  </div>
+                  <ul className="strength-checklist">
+                    {strengthChecks.items.map((item) => (
+                      <li key={item.label} className={item.done ? 'is-done' : ''}>
+                        {item.done ? (
+                          <CheckCircle2 size={16} aria-hidden="true" />
+                        ) : (
+                          <Circle size={16} aria-hidden="true" />
+                        )}
+                        <span>{item.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                <section className="profile-info-card">
+                  <div className="profile-card-head">
+                    <h3>Contact details</h3>
+                    <button type="button" className="card-edit-link" onClick={() => setActiveTab('details')}>
+                      Edit <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="contact-summary-list">
+                    <div>
+                      <Mail size={15} aria-hidden="true" />
+                      <span>{profile.email}</span>
+                    </div>
+                    <div>
+                      <Phone size={15} aria-hidden="true" />
+                      <span>{profile.phone || 'Add mobile number'}</span>
+                    </div>
+                    <div className="code-reuse-box">
+                      <small>IDENTITY CODE (AUTO-FILLS BOOKINGS &amp; POSTS)</small>
+                      <div className="code-reuse-row">
+                        <code>{profile.user_code || profile.id}</code>
+                        <button type="button" className="copy-id-btn" onClick={copyUserCode}>
+                          {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                          <span>{copied ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </aside>
+
+              <div className="profile-overview-right">
+                <section className="profile-info-card">
+                  <div className="profile-card-head">
+                    <h3>Personal information</h3>
+                    <button type="button" className="card-edit-link" onClick={() => setActiveTab('details')}>
+                      Update details <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <dl className="profile-dl-grid">
+                    <div>
+                      <dt>Full name</dt>
+                      <dd>{profile.name || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Member code</dt>
+                      <dd>{profile.user_code || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Primary skill / craft</dt>
+                      <dd>{profile.primary_skill || 'Not set'}</dd>
+                    </div>
+                    <div>
+                      <dt>Total experience</dt>
+                      <dd>
+                        {Number.isFinite(profile.experience_years) ? `${profile.experience_years} years` : 'Not added'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Email</dt>
+                      <dd>{profile.email || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Mobile number</dt>
+                      <dd>{profile.phone || 'Not added'}</dd>
+                    </div>
+                    <div>
+                      <dt>Languages</dt>
+                      <dd>{profile.language || 'Not set'}</dd>
+                    </div>
+                    <div>
+                      <dt>About / bio</dt>
+                      <dd>{profile.bio || 'Add a short introduction'}</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section className="profile-info-card">
+                  <div className="profile-card-head">
+                    <h3>Communication address</h3>
+                    <button type="button" className="card-edit-link" onClick={() => setActiveTab('address')}>
+                      Update address <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <dl className="profile-dl-grid">
+                    <div className="span-full">
+                      <dt>Street / landmark / house address</dt>
+                      <dd>{profile.address || 'Not saved yet — add once to auto-fill bookings & posts'}</dd>
+                    </div>
+                    <div>
+                      <dt>City / district</dt>
+                      <dd>{profile.city || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>State</dt>
+                      <dd>{profile.state || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Pincode</dt>
+                      <dd>{profile.pincode || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Country</dt>
+                      <dd>{profile.country || '—'}</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section className="profile-info-card">
+                  <div className="profile-card-head">
+                    <h3>Work experience ({profile.experiences?.length || 0})</h3>
+                    <button type="button" className="card-edit-link" onClick={() => setActiveTab('experience')}>
+                      Add experience <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {!profile.experiences?.length ? (
+                    <p className="activity-empty">
+                      No work experience entries added yet. Add your craft or job experience so clients trust your profile.
+                    </p>
+                  ) : (
+                    <div className="exp-list">
+                      {profile.experiences.map((exp) => (
+                        <div className="exp-item" key={exp.id}>
+                          <div>
+                            <strong>{exp.title}</strong>
+                            <small>
+                              {[exp.organization, exp.location, `${exp.years} yrs`].filter(Boolean).join(' · ')}
+                            </small>
+                            {exp.description && <p>{exp.description}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'media' && (
+            <section className="profile-info-card">
+              <div className="profile-card-head">
+                <h3>Photo &amp; cover banner</h3>
+              </div>
+              <div className="media-editor-grid">
+                <div>
+                  <h4 className="subhead-sm">Profile photo</h4>
+                  <p className="field-hint">Upload a clear face photo (square cropped automatically).</p>
+                  <div className="media-actions-row">
+                    <button
+                      type="button"
+                      className="button dark small"
+                      disabled={uploadingPhoto}
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <Camera size={15} aria-hidden="true" />
+                      {uploadingPhoto ? 'Uploading…' : profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
+                    </button>
+                    {profile.avatar_url && (
+                      <button
+                        type="button"
+                        className="button outline small"
+                        disabled={uploadingPhoto}
+                        onClick={removeAvatar}
+                      >
+                        Remove photo
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="subhead-sm">Cover banner</h4>
+                  <p className="field-hint">Pick a modern gradient theme or upload your own cover photo.</p>
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="visually-hidden"
+                    aria-label="Upload cover image"
+                    onChange={handleCoverFile}
+                  />
+                  <div className="cover-preset-grid">
+                    {COVER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={uploadingCover}
+                        className={`cover-swatch ${profile.cover_url === preset.id ? 'is-selected' : ''}`}
+                        style={{ backgroundImage: preset.background }}
+                        onClick={() => applyCoverUrl(preset.id)}
+                      >
+                        <span>{preset.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="media-actions-row">
+                    <button
+                      type="button"
+                      className="button outline small"
+                      disabled={uploadingCover}
+                      onClick={() => coverInputRef.current?.click()}
+                    >
+                      <ImageIcon size={15} aria-hidden="true" />
+                      {uploadingCover ? 'Uploading…' : 'Upload custom cover'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           {activeTab === 'details' && (
-            <form className="modern-form-grid" onSubmit={save}>
-              <label>
-                <span>Full name</span>
-                <input
-                  required
-                  placeholder="Your full name"
-                  value={profile.name || ''}
-                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                />
-              </label>
-
-              <label>
-                <span>City / District</span>
-                <input
-                  placeholder="e.g. Sitapur, Lucknow"
-                  value={profile.city || ''}
-                  onChange={(e) => setProfile({ ...profile, city: e.target.value })}
-                />
-              </label>
-
-              <label>
-                <span>Languages</span>
-                <input
-                  placeholder="e.g. Hindi, English"
-                  value={profile.language || ''}
-                  onChange={(e) => setProfile({ ...profile, language: e.target.value })}
-                />
-              </label>
-
-              <label>
-                <span>Mobile number</span>
-                <input
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="+919876543210"
-                  value={profile.phone || ''}
-                  onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                  aria-describedby="phone-help"
-                />
-              </label>
-
-              <label className="span-full">
-                <span>Short bio</span>
-                <textarea
-                  placeholder="Tell hirers or workers about your experience and services..."
-                  value={profile.bio || ''}
-                  onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                />
-              </label>
-
-              <small id="phone-help" className="phone-help span-full">
-                Include country code (e.g. +91). Your number stays private unless you enable direct calls below.
-              </small>
-
-              <div className="toggle-card-group span-full">
-                <label className="switch-card">
-                  <div>
-                    <strong>Public phone calling</strong>
-                    <small>Show my phone number on my posts &amp; skill cards for direct calls</small>
-                  </div>
-                  <span className="ios-switch">
-                    <input
-                      type="checkbox"
-                      checked={profile.phone_public === true}
-                      onChange={(e) => setProfile({ ...profile, phone_public: e.target.checked })}
-                    />
-                    <span className="ios-switch-track" aria-hidden="true" />
-                  </span>
-                </label>
-
-                <label className="switch-card">
-                  <div>
-                    <strong>Booking SMS alerts</strong>
-                    <small>Receive an SMS notification whenever someone sends a booking request</small>
-                  </div>
-                  <span className="ios-switch">
-                    <input
-                      type="checkbox"
-                      checked={profile.sms_enabled === true}
-                      onChange={(e) => setProfile({ ...profile, sms_enabled: e.target.checked })}
-                    />
-                    <span className="ios-switch-track" aria-hidden="true" />
-                  </span>
-                </label>
+            <section className="profile-info-card">
+              <div className="profile-card-head">
+                <h3>Update personal details</h3>
               </div>
+              <form className="modern-form-grid" noValidate onSubmit={personalForm.handleSubmit(savePersonal)}>
+                <FormField id="pf-name" label="Full name" required error={pErrors.name?.message}>
+                  <input
+                    id="pf-name"
+                    autoComplete="name"
+                    aria-invalid={Boolean(pErrors.name)}
+                    className={pErrors.name ? 'is-invalid' : ''}
+                    placeholder="Your full name"
+                    {...personalForm.register('name', FORM_RULES.requiredText('Full name', 100))}
+                  />
+                </FormField>
 
-              <div className="form-footer span-full">
-                <button type="submit" className="button dark" disabled={saving}>
-                  {saving ? 'Saving…' : 'Save profile changes'}
-                </button>
+                <FormField id="pf-skill" label="Primary skill / role" error={pErrors.primarySkill?.message}>
+                  <input
+                    id="pf-skill"
+                    aria-invalid={Boolean(pErrors.primarySkill)}
+                    className={pErrors.primarySkill ? 'is-invalid' : ''}
+                    placeholder="e.g. Home Electrician, Mason, Tutor"
+                    {...personalForm.register('primarySkill', {
+                      maxLength: { value: 100, message: 'Keep under 100 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <FormField id="pf-exp" label="Total experience (years)" error={pErrors.experienceYears?.message}>
+                  <input
+                    id="pf-exp"
+                    type="number"
+                    min="0"
+                    max="70"
+                    step="0.5"
+                    aria-invalid={Boolean(pErrors.experienceYears)}
+                    className={pErrors.experienceYears ? 'is-invalid' : ''}
+                    placeholder="e.g. 4"
+                    {...personalForm.register('experienceYears', FORM_RULES.experienceYears(false))}
+                  />
+                </FormField>
+
+                <FormField id="pf-lang" label="Languages" error={pErrors.language?.message}>
+                  <input
+                    id="pf-lang"
+                    aria-invalid={Boolean(pErrors.language)}
+                    className={pErrors.language ? 'is-invalid' : ''}
+                    placeholder="e.g. Hindi, English"
+                    {...personalForm.register('language', {
+                      maxLength: { value: 50, message: 'Keep under 50 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <FormField
+                  id="pf-phone"
+                  label="Mobile number"
+                  error={pErrors.phone?.message}
+                  hint="Enter 10-digit number or +919876543210. Saved here to auto-fill booking forms."
+                  className="span-full"
+                >
+                  <input
+                    id="pf-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    aria-invalid={Boolean(pErrors.phone)}
+                    className={pErrors.phone ? 'is-invalid' : ''}
+                    placeholder="+919876543210 or 9876543210"
+                    {...personalForm.register('phone', FORM_RULES.phoneOptional)}
+                  />
+                </FormField>
+
+                <FormField id="pf-bio" label="Short bio" error={pErrors.bio?.message} className="span-full">
+                  <textarea
+                    id="pf-bio"
+                    rows={3}
+                    aria-invalid={Boolean(pErrors.bio)}
+                    className={pErrors.bio ? 'is-invalid' : ''}
+                    placeholder="Tell hirers or workers about your experience and services..."
+                    {...personalForm.register('bio', {
+                      maxLength: { value: 1000, message: 'Keep bio under 1000 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <div className="toggle-card-group span-full">
+                  <label className="switch-card">
+                    <div>
+                      <strong>Public phone calling</strong>
+                      <small>Show my phone number on my posts &amp; skill cards for direct calls</small>
+                    </div>
+                    <span className="ios-switch">
+                      <input type="checkbox" {...personalForm.register('phonePublic')} />
+                      <span className="ios-switch-track" aria-hidden="true" />
+                    </span>
+                  </label>
+
+                  <label className="switch-card">
+                    <div>
+                      <strong>Booking SMS alerts</strong>
+                      <small>Receive an SMS notification whenever someone sends a booking request</small>
+                    </div>
+                    <span className="ios-switch">
+                      <input type="checkbox" {...personalForm.register('smsEnabled')} />
+                      <span className="ios-switch-track" aria-hidden="true" />
+                    </span>
+                  </label>
+                </div>
+
+                <div className="form-footer span-full">
+                  <button type="submit" className="button dark" disabled={personalForm.formState.isSubmitting}>
+                    {personalForm.formState.isSubmitting ? 'Saving…' : 'Save personal details'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {activeTab === 'address' && (
+            <section className="profile-info-card">
+              <div className="profile-card-head">
+                <h3>Communication address</h3>
               </div>
-            </form>
+              <p className="field-hint">
+                Saved address details are linked to your Member Code <strong>{profile.user_code}</strong> and auto-fill
+                Request Booking &amp; Post forms.
+              </p>
+              <form className="modern-form-grid" noValidate onSubmit={addressForm.handleSubmit(saveAddress)}>
+                <FormField id="addr-line" label="Full address" required error={aErrors.address?.message} className="span-full">
+                  <input
+                    id="addr-line"
+                    autoComplete="street-address"
+                    aria-invalid={Boolean(aErrors.address)}
+                    className={aErrors.address ? 'is-invalid' : ''}
+                    placeholder="House / street / mohalla / landmark"
+                    {...addressForm.register('address', FORM_RULES.requiredText('Address', 300))}
+                  />
+                </FormField>
+
+                <FormField id="addr-city" label="City / district" required error={aErrors.city?.message}>
+                  <input
+                    id="addr-city"
+                    autoComplete="address-level2"
+                    aria-invalid={Boolean(aErrors.city)}
+                    className={aErrors.city ? 'is-invalid' : ''}
+                    placeholder="e.g. Sitapur, Lucknow"
+                    {...addressForm.register('city', FORM_RULES.requiredText('City', 100))}
+                  />
+                </FormField>
+
+                <FormField id="addr-state" label="State" required error={aErrors.state?.message}>
+                  <input
+                    id="addr-state"
+                    autoComplete="address-level1"
+                    aria-invalid={Boolean(aErrors.state)}
+                    className={aErrors.state ? 'is-invalid' : ''}
+                    placeholder="e.g. Uttar Pradesh"
+                    {...addressForm.register('state', FORM_RULES.requiredText('State', 100))}
+                  />
+                </FormField>
+
+                <FormField id="addr-pin" label="Pincode" required error={aErrors.pincode?.message}>
+                  <input
+                    id="addr-pin"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    aria-invalid={Boolean(aErrors.pincode)}
+                    className={aErrors.pincode ? 'is-invalid' : ''}
+                    placeholder="e.g. 261001"
+                    {...addressForm.register('pincode', FORM_RULES.pincode(() => addressForm.getValues('country')))}
+                  />
+                </FormField>
+
+                <FormField id="addr-country" label="Country" required error={aErrors.country?.message}>
+                  <input
+                    id="addr-country"
+                    autoComplete="country-name"
+                    aria-invalid={Boolean(aErrors.country)}
+                    className={aErrors.country ? 'is-invalid' : ''}
+                    placeholder="e.g. India"
+                    {...addressForm.register('country', FORM_RULES.requiredText('Country', 100))}
+                  />
+                </FormField>
+
+                <div className="form-footer span-full">
+                  <button type="submit" className="button dark" disabled={addressForm.formState.isSubmitting}>
+                    {addressForm.formState.isSubmitting ? 'Saving…' : 'Save address'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {activeTab === 'experience' && (
+            <section className="profile-info-card">
+              <div className="profile-card-head">
+                <h3>Add work experience</h3>
+              </div>
+              <form className="modern-form-grid" noValidate onSubmit={expForm.handleSubmit(addExperience)}>
+                <FormField id="exp-title" label="Work / skill role" required error={eErrors.title?.message}>
+                  <input
+                    id="exp-title"
+                    aria-invalid={Boolean(eErrors.title)}
+                    className={eErrors.title ? 'is-invalid' : ''}
+                    placeholder="e.g. Senior Electrician"
+                    {...expForm.register('title', FORM_RULES.requiredText('Work / skill role', 100))}
+                  />
+                </FormField>
+
+                <FormField id="exp-years" label="Years of experience" required error={eErrors.years?.message}>
+                  <input
+                    id="exp-years"
+                    type="number"
+                    min="0"
+                    max="70"
+                    step="0.5"
+                    aria-invalid={Boolean(eErrors.years)}
+                    className={eErrors.years ? 'is-invalid' : ''}
+                    placeholder="e.g. 5"
+                    {...expForm.register('years', FORM_RULES.experienceYears(true))}
+                  />
+                </FormField>
+
+                <FormField id="exp-org" label="Shop / contractor / organization (optional)" error={eErrors.organization?.message}>
+                  <input
+                    id="exp-org"
+                    aria-invalid={Boolean(eErrors.organization)}
+                    className={eErrors.organization ? 'is-invalid' : ''}
+                    placeholder="e.g. Self-employed or Verma Electricals"
+                    {...expForm.register('organization', {
+                      maxLength: { value: 120, message: 'Keep under 120 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <FormField id="exp-loc" label="Work area / city (optional)" error={eErrors.location?.message}>
+                  <input
+                    id="exp-loc"
+                    aria-invalid={Boolean(eErrors.location)}
+                    className={eErrors.location ? 'is-invalid' : ''}
+                    placeholder="e.g. Sitapur & Lucknow"
+                    {...expForm.register('location', {
+                      maxLength: { value: 120, message: 'Keep under 120 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <FormField id="exp-desc" label="What work did you handle? (optional)" error={eErrors.description?.message} className="span-full">
+                  <textarea
+                    id="exp-desc"
+                    rows={2}
+                    aria-invalid={Boolean(eErrors.description)}
+                    className={eErrors.description ? 'is-invalid' : ''}
+                    placeholder="e.g. House wiring, MCB panel setup, inverter installation..."
+                    {...expForm.register('description', {
+                      maxLength: { value: 500, message: 'Keep under 500 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <div className="form-footer span-full">
+                  <button type="submit" className="button dark" disabled={expForm.formState.isSubmitting}>
+                    <Plus size={16} aria-hidden="true" />
+                    {expForm.formState.isSubmitting ? 'Adding…' : 'Add experience'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="exp-list" style={{ marginTop: '1rem' }}>
+                {(profile.experiences || []).map((exp) => (
+                  <div className="exp-item" key={exp.id}>
+                    <div>
+                      <strong>{exp.title}</strong>
+                      <small>
+                        {[exp.organization, exp.location, `${exp.years} yrs`].filter(Boolean).join(' · ')}
+                      </small>
+                      {exp.description && <p>{exp.description}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      className="mini-remove-btn"
+                      aria-label={`Remove ${exp.title}`}
+                      onClick={() => deleteExperience(exp.id)}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {activeTab === 'schedule' && (
-            <div className="schedule-panel">
-              <div className="preset-row" role="group" aria-label="Quick schedule presets">
-                <button type="button" onClick={() => applyPreset('weekdays')}>
-                  Mon–Fri · 09:00–18:00
-                </button>
-                <button type="button" onClick={() => applyPreset('fullweek')}>
-                  Mon–Sat · 08:00–20:00
-                </button>
-                <button type="button" onClick={() => applyPreset('weekends')}>
-                  Weekends · 09:00–18:00
-                </button>
-                {slots.length > 0 && (
-                  <button type="button" onClick={() => applyPreset('clear')}>
-                    Clear all
+            <section className="profile-info-card">
+              <div className="schedule-panel">
+                <div className="preset-row" role="group" aria-label="Quick schedule presets">
+                  <button type="button" onClick={() => applyPreset('weekdays')}>
+                    Mon–Fri · 09:00–18:00
                   </button>
-                )}
-              </div>
+                  <button type="button" onClick={() => applyPreset('fullweek')}>
+                    Mon–Sat · 08:00–20:00
+                  </button>
+                  <button type="button" onClick={() => applyPreset('weekends')}>
+                    Weekends · 09:00–18:00
+                  </button>
+                  {slots.length > 0 && (
+                    <button type="button" onClick={() => applyPreset('clear')}>
+                      Clear all
+                    </button>
+                  )}
+                </div>
 
-              <div className="week-grid">
-                {DAYS.map((dayName, dayIdx) => {
-                  const daySlots = slots
-                    .map((s, idx) => ({ ...s, idx }))
-                    .filter((s) => Number(s.day) === dayIdx);
-                  return (
-                    <div className={`day-card ${daySlots.length ? 'has-slots' : ''}`} key={dayName}>
-                      <div className="day-card-head">
-                        <strong>{SHORT_DAYS[dayIdx]}</strong>
-                        <span>{daySlots.length ? `${daySlots.length} active` : 'Off'}</span>
-                      </div>
-                      {daySlots.length === 0 ? (
-                        <small className="day-empty">No hours set</small>
-                      ) : (
-                        <div className="day-slots">
-                          {daySlots.map((slot) => (
-                            <span className="slot-chip" key={`${slot.day}-${slot.start}-${slot.end}-${slot.idx}`}>
-                              {slot.start}–{slot.end}
-                              <button
-                                type="button"
-                                aria-label={`Remove ${dayName} ${slot.start} to ${slot.end}`}
-                                data-tip="Remove slot"
-                                onClick={() => saveSlots(slots.filter((_, i) => i !== slot.idx))}
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
+                <div className="week-grid">
+                  {DAYS.map((dayName, dayIdx) => {
+                    const daySlots = slots
+                      .map((s, idx) => ({ ...s, idx }))
+                      .filter((s) => Number(s.day) === dayIdx);
+                    return (
+                      <div className={`day-card ${daySlots.length ? 'has-slots' : ''}`} key={dayName}>
+                        <div className="day-card-head">
+                          <strong>{SHORT_DAYS[dayIdx]}</strong>
+                          <span>{daySlots.length ? `${daySlots.length} active` : 'Off'}</span>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                        {daySlots.length === 0 ? (
+                          <small className="day-empty">No hours set</small>
+                        ) : (
+                          <div className="day-slots">
+                            {daySlots.map((slot) => (
+                              <span className="slot-chip" key={`${slot.day}-${slot.start}-${slot.end}-${slot.idx}`}>
+                                {slot.start}–{slot.end}
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${dayName} ${slot.start} to ${slot.end}`}
+                                  data-tip="Remove slot"
+                                  onClick={() => saveSlots(slots.filter((_, i) => i !== slot.idx))}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
 
-              <form
-                className="availability-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  saveSlots([...slots, { day: Number(day), start, end }]);
-                }}
-              >
-                <label>
-                  <span>Day</span>
-                  <Select
-                    label="Day"
-                    value={day}
-                    onChange={setDay}
-                    options={DAYS.map((x, i) => ({ value: String(i), label: x }))}
-                  />
-                </label>
-                <label>
-                  <span>From</span>
-                  <input type="time" value={start} required onChange={(e) => setStart(e.target.value)} />
-                </label>
-                <label>
-                  <span>To</span>
-                  <input type="time" value={end} required onChange={(e) => setEnd(e.target.value)} />
-                </label>
-                <button type="submit" className="button dark small">
-                  <Plus size={15} aria-hidden="true" /> Add slot
-                </button>
-              </form>
-            </div>
+                <form
+                  className="availability-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveSlots([...slots, { day: Number(day), start, end }]);
+                  }}
+                >
+                  <label>
+                    <span>Day</span>
+                    <Select
+                      label="Day"
+                      value={day}
+                      onChange={setDay}
+                      options={DAYS.map((x, i) => ({ value: String(i), label: x }))}
+                    />
+                  </label>
+                  <label>
+                    <span>From</span>
+                    <input type="time" value={start} required onChange={(e) => setStart(e.target.value)} />
+                  </label>
+                  <label>
+                    <span>To</span>
+                    <input type="time" value={end} required onChange={(e) => setEnd(e.target.value)} />
+                  </label>
+                  <button type="submit" className="button dark small">
+                    <Plus size={15} aria-hidden="true" /> Add slot
+                  </button>
+                </form>
+              </div>
+            </section>
           )}
 
           {activeTab === 'saved' && (
@@ -559,11 +1150,9 @@ export default function Profile({ token }) {
                       <MapPin size={12} aria-hidden="true" /> {x.locality ? `${x.locality}, ` : ''}
                       {x.city}
                     </small>
-                    {x.rate !== undefined && (
-                      <strong>
-                        ₹{x.rate} <small>/ {x.rate_type}</small>
-                      </strong>
-                    )}
+                    <strong>
+                      ₹{x.rate} <small>/ {x.rate_type}</small>
+                    </strong>
                   </div>
                 ))
               )}
@@ -576,12 +1165,15 @@ export default function Profile({ token }) {
                 <div className="empty">
                   <ShieldBan size={22} aria-hidden="true" />
                   <strong>No blocked accounts</strong>
-                  <span>Accounts you block will appear here so you can unblock them anytime.</span>
+                  <span>Accounts you block won’t be able to contact or book you.</span>
                 </div>
               ) : (
                 blocked.map((x) => (
-                  <div className="activity-row" key={x.id}>
-                    <p className="row-title">{x.name}</p>
+                  <div className="activity-row" key={x.blocked_id}>
+                    <div className="row-main">
+                      <p className="row-title">{x.name}</p>
+                      <small>Blocked account</small>
+                    </div>
                     <div className="row-actions">
                       <button type="button" onClick={() => unblock(x.blocked_id)}>
                         Unblock
