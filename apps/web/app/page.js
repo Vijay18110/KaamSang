@@ -10,6 +10,7 @@ import ModalDialog, { closeDialogWithAnimation } from './ui-dialog';
 import {
   Activity,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   Bell,
   BookOpen,
@@ -71,6 +72,9 @@ export default function Home() {
   const mobileDrawerRef = useRef(null);
   const mobileScrollerRef = useRef(null);
   const mobileSheetRef = useRef(null);
+  const loadMoreRef = useRef(null);
+  const fetchingPageRef = useRef(0);
+  const lastFeedKeyRef = useRef('');
 
   const [area, setArea] = useState(null);
   const [areaOpen, setAreaOpen] = useState(false);
@@ -131,6 +135,8 @@ export default function Home() {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [showTopBtn, setShowTopBtn] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);
   const [sortBy, setSortBy] = useState('default');
   const [viewMode, setViewMode] = useState('grid');
@@ -150,15 +156,18 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Progressive enhancement scroll-hide fallback for sticky header when scroll-state container queries aren't supported
+  // Track scroll position for Back-to-Top button & fallback sticky header hide
   useEffect(() => {
-    if (typeof window === 'undefined' || CSS.supports('container-type', 'scroll-state')) return;
+    if (typeof window === 'undefined') return;
+    const supportsScrollState = CSS.supports('container-type', 'scroll-state');
     let lastY = window.scrollY;
     const onScroll = () => {
       const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
-      if (y === lastY) return;
-      setHeaderHidden(y > lastY && y > 76);
-      lastY = y;
+      setShowTopBtn(y > 900);
+      if (!supportsScrollState && y !== lastY) {
+        setHeaderHidden(y > lastY && y > 76);
+        lastY = y;
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -237,17 +246,39 @@ export default function Home() {
     };
   }, [token]);
 
-  // Fetch marketplace results
+  // Fetch marketplace results (seamless append for page > 1)
+  const feedKey = useMemo(
+    () => JSON.stringify({ tab, submitted, filters, personFilters, availableNow, area }),
+    [tab, submitted, filters, personFilters, availableNow, area]
+  );
+
   useEffect(() => {
     if (!areaInitialized) return;
     if (!area) {
       setItems([]);
       setPagination(null);
       setLoading(false);
+      setLoadingMore(false);
       return;
     }
+
+    const isFreshFeed = page === 1 || lastFeedKeyRef.current !== feedKey;
+    if (isFreshFeed) {
+      lastFeedKeyRef.current = feedKey;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
+
     let active = true;
-    setLoading(true);
+    fetchingPageRef.current = page;
+    if (isFreshFeed) {
+      setLoading(true);
+      setLoadingMore(false);
+    } else {
+      setLoadingMore(true);
+    }
     setError(false);
 
     const params = new URLSearchParams(
@@ -256,6 +287,7 @@ export default function Home() {
         : { q: submitted, city: area.city, locality: area.locality }
     );
     params.set('page', String(page));
+    params.set('limit', '24');
     if (tab === 'people' && availableNow) params.set('availableNow', 'true');
     const activeFilters = tab === 'work' ? filters : personFilters;
     for (const [key, value] of Object.entries(activeFilters)) {
@@ -268,18 +300,62 @@ export default function Home() {
         return r.json();
       })
       .then((d) => {
-        if (active) {
-          setItems(d.data || []);
-          setPagination(d.pagination || null);
+        if (!active) return;
+        const incoming = d.data || [];
+        if (isFreshFeed) {
+          setItems(incoming);
+        } else {
+          setItems((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            const next = [...prev];
+            for (const row of incoming) {
+              if (!seen.has(row.id)) {
+                seen.add(row.id);
+                next.push(row);
+              }
+            }
+            return next;
+          });
         }
+        setPagination(d.pagination || null);
       })
-      .catch(() => active && setError(true))
-      .finally(() => active && setLoading(false));
+      .catch(() => {
+        if (active && isFreshFeed) setError(true);
+      })
+      .finally(() => {
+        if (active) {
+          fetchingPageRef.current = 0;
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      });
 
     return () => {
       active = false;
     };
-  }, [areaInitialized, tab, submitted, page, filters, personFilters, availableNow, area]);
+  }, [areaInitialized, feedKey, page]);
+
+  // Proactive background prefetch on scroll (loads next batch ~900px before user hits bottom)
+  const hasMore = Boolean(pagination && page < pagination.totalPages);
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || loading || loadingMore || error || !hasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          const nextPage = page + 1;
+          if (fetchingPageRef.current !== nextPage) {
+            fetchingPageRef.current = nextPage;
+            setPage(nextPage);
+          }
+        }
+      },
+      { rootMargin: '900px 0px', threshold: 0 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loading, loadingMore, error, hasMore, page, items.length]);
 
   // Area drawer native <dialog> management
   useEffect(() => {
@@ -1437,7 +1513,13 @@ export default function Home() {
 
             <div className="results-controls">
               <span className="result-label">
-                {loading ? 'SEARCHING' : `${pagination ? pagination.total : sortedItems.length} RESULTS`}
+                {loading
+                  ? 'SEARCHING'
+                  : pagination
+                  ? hasMore
+                    ? `${sortedItems.length} OF ${pagination.total} RESULTS`
+                    : `${pagination.total} RESULTS`
+                  : `${sortedItems.length} RESULTS`}
               </span>
 
               <div className="sort-control">
@@ -1540,11 +1622,11 @@ export default function Home() {
             </div>
           ) : (
             <div className={`cards ${viewMode === 'list' ? 'cards-list' : ''}`}>
-              {sortedItems.map((item) => {
+              {sortedItems.map((item, index) => {
                 const isSaved = savedIds.has(item.id);
                 return (
                   <article
-                    className={`card marketplace-card ${
+                    className={`card marketplace-card ${index >= 6 ? 'deferred-card' : ''} ${
                       tab === 'people' && item.availability_status === 'outside_schedule' ? 'worker-outside' : ''
                     }`}
                     key={item.id}
@@ -1724,16 +1806,24 @@ export default function Home() {
             </div>
           )}
 
-          {!loading && !error && pagination && pagination.totalPages > 1 && (
-            <div className="pagination">
-              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                Previous
-              </button>
-              <span>
-                Page {page} of {pagination.totalPages}
-              </span>
-              <button type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
-                Next
+          <div ref={loadMoreRef} className="feed-sentinel" aria-hidden="true" />
+
+          {!loading && !error && loadingMore && (
+            <div className="feed-loading-more" role="status" aria-live="polite">
+              <span className="feed-spinner" aria-hidden="true" />
+              <span>Loading more near you…</span>
+            </div>
+          )}
+
+          {!loading && !error && !hasMore && sortedItems.length > 0 && pagination && pagination.total > 24 && (
+            <div className="feed-end">
+              <span>Showing all {pagination.total} results in this area</span>
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              >
+                <ArrowUp size={14} aria-hidden="true" /> Back to top
               </button>
             </div>
           )}
@@ -1806,6 +1896,20 @@ export default function Home() {
           {unreadCount > 0 && <em className="bottom-badge">{unreadCount}</em>}
         </button>
       </nav>
+
+      {/* Floating Back-to-Top button on long scroll */}
+      {showTopBtn && (
+        <button
+          type="button"
+          className="back-to-top"
+          aria-label="Scroll back to top"
+          data-tip="Back to top"
+          data-tip-pos="left"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          <ArrowUp size={18} aria-hidden="true" />
+        </button>
+      )}
 
       {/* Non-blocking Toast */}
       {toast && (
