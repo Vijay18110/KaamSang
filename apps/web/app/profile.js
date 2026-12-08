@@ -1,9 +1,10 @@
 'use client';
 import { apiFetch, friendlyError } from './auth-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 import {
+  Camera,
   Check,
   Clock,
   Copy,
@@ -14,6 +15,7 @@ import {
   ShieldBan,
   Trash2,
   UserRound,
+  X,
 } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -32,7 +34,9 @@ export default function Profile({ token }) {
   const [end, setEnd] = useState('17:00');
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [activeTab, setActiveTab] = useState('details');
+  const fileInputRef = useRef(null);
 
   async function call(path, method = 'GET', body) {
     const r = await apiFetch(base + path, {
@@ -156,6 +160,70 @@ export default function Profile({ token }) {
     }
   }
 
+  function compressAvatar(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+        reject(new Error('Please choose a JPEG, PNG, or WebP photo.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the selected image.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+          resolve(dataUrl);
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingPhoto(true);
+    setNoticeError(false);
+    try {
+      const avatarDataUrl = await compressAvatar(file);
+      const res = await call('/me/avatar', 'POST', { avatarDataUrl });
+      setProfile((prev) => (prev ? { ...prev, avatar_url: res.avatar_url } : prev));
+      setNotice('Profile photo updated.');
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function removeAvatar() {
+    setUploadingPhoto(true);
+    setNoticeError(false);
+    try {
+      await call('/me/avatar', 'DELETE');
+      setProfile((prev) => (prev ? { ...prev, avatar_url: null } : prev));
+      setNotice('Profile photo removed.');
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
   const initials = (profile?.name || 'U')
     .split(/\s+/)
     .slice(0, 2)
@@ -177,8 +245,44 @@ export default function Profile({ token }) {
       {profile && (
         <div className="profile-hero-card">
           <div className="profile-hero-main">
-            <div className="profile-avatar-lg" aria-hidden="true">
-              {initials}
+            <div className="profile-avatar-wrap">
+              <div className="profile-avatar-lg">
+                {profile.avatar_url ? (
+                  <img src={profile.avatar_url} alt={`${profile.name} profile photo`} />
+                ) : (
+                  <span aria-hidden="true">{initials}</span>
+                )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="visually-hidden"
+                aria-label="Upload profile photo"
+                onChange={handleAvatarChange}
+              />
+              <button
+                type="button"
+                className="avatar-upload-btn"
+                disabled={uploadingPhoto}
+                aria-label={profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
+                data-tip={uploadingPhoto ? 'Uploading…' : profile.avatar_url ? 'Change photo' : 'Upload photo'}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Camera size={14} aria-hidden="true" />
+              </button>
+              {profile.avatar_url && (
+                <button
+                  type="button"
+                  className="avatar-remove-btn"
+                  disabled={uploadingPhoto}
+                  aria-label="Remove profile photo"
+                  data-tip="Remove photo"
+                  onClick={removeAvatar}
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              )}
             </div>
             <div className="profile-hero-info">
               <h2>{profile.name}</h2>

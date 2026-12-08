@@ -1149,12 +1149,20 @@ p {
   height: 2.625rem;
   flex: none;
   border-radius: 0.75rem;
+  overflow: hidden;
   display: grid;
   place-items: center;
   background: linear-gradient(140deg, #e6f2d8, #c8e2b9);
   color: #365c3b;
   font-weight: 800;
   font-size: 1rem;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .identity-name {
@@ -1638,8 +1646,9 @@ footer p {
 
 /* Native Top-Layer Modal Dialogs & Exit Fallback */
 dialog.ks-modal {
-  width: min(100% - 1.5rem, 32rem);
-  max-height: 90dvh;
+  width: min(100% - 1.5rem, 30rem);
+  max-height: 92dvh;
+  overflow: hidden;
   margin: auto;
   padding: 0;
   border: 1px solid var(--border);
@@ -1675,8 +1684,9 @@ dialog.ks-modal[open]:where(:not([data-closing])) {
 
 dialog.ks-modal.booking-dialog,
 dialog.ks-modal.activity-dialog,
-dialog.ks-modal.detail-dialog {
-  width: min(100% - 1.5rem, 44rem);
+dialog.ks-modal.detail-dialog,
+dialog.ks-modal.wide-form-dialog {
+  width: min(100% - 1.5rem, 45rem);
 }
 
 dialog:modal {
@@ -1705,9 +1715,34 @@ dialog[open]:where(:not([data-closing]))::backdrop {
 
 .ks-modal-inner {
   position: relative;
-  padding: clamp(1.25rem, 3vw, 2rem);
+  padding: clamp(1.15rem, 2.5vw, 1.75rem);
   overflow-y: auto;
-  max-height: 90dvh;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  max-height: 92dvh;
+}
+
+form.wide-form-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem !important;
+}
+
+form.wide-form-grid > .span-full,
+form.wide-form-grid > .notice,
+form.wide-form-grid > button[type='submit'] {
+  grid-column: 1 / -1;
+}
+
+form.wide-form-grid textarea {
+  min-block-size: 3.75rem !important;
+}
+
+@media (max-width: 640px) {
+  form.wide-form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ks-modal-close {
@@ -3456,19 +3491,65 @@ dialog.area-drawer-dialog[open]:where(:not([data-closing])) {
   flex: 1 1 18rem;
 }
 
+.profile-avatar-wrap {
+  position: relative;
+  width: 4.25rem;
+  height: 4.25rem;
+  flex: none;
+}
+
 .profile-avatar-lg {
-  width: 3.75rem;
-  height: 3.75rem;
-  border-radius: 1.125rem;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 1.25rem;
+  overflow: hidden;
   display: grid;
   place-items: center;
   font-family: 'Manrope', sans-serif;
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 800;
   background: linear-gradient(145deg, #1d3d31, #3e7055);
   color: #e5f5cb;
   box-shadow: 0 8px 18px rgb(29 61 49 / 0.22);
-  flex: none;
+}
+
+.profile-avatar-lg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-upload-btn,
+.avatar-remove-btn {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.18);
+}
+
+.avatar-upload-btn {
+  right: -0.25rem;
+  bottom: -0.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--brand);
+  color: #fff;
+}
+
+.avatar-upload-btn:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.avatar-remove-btn {
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  background: #8f2d2d;
+  color: #fff;
 }
 
 .profile-hero-info {

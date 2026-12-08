@@ -1592,7 +1592,11 @@ export default function Home() {
                     <div className="card-head">
                       <div className="card-identity">
                         <div className="avatar" aria-hidden="true">
-                          {(item.provider_name || item.hirer_name || '?').charAt(0).toUpperCase()}
+                          {item.provider_avatar || item.hirer_avatar ? (
+                            <img src={item.provider_avatar || item.hirer_avatar} alt="" />
+                          ) : (
+                            (item.provider_name || item.hirer_name || '?').charAt(0).toUpperCase()
+                          )}
                         </div>
                         <div className="identity-name">
                           <strong>{item.provider_name || item.hirer_name}</strong>
@@ -1971,7 +1975,11 @@ export default function Home() {
           <div className="detail-body">
             <div className="detail-person">
               <div className="avatar" aria-hidden="true">
-                {(detailItem.provider_name || detailItem.hirer_name || '?').charAt(0).toUpperCase()}
+                {detailItem.provider_avatar || detailItem.hirer_avatar ? (
+                  <img src={detailItem.provider_avatar || detailItem.hirer_avatar} alt="" />
+                ) : (
+                  (detailItem.provider_name || detailItem.hirer_name || '?').charAt(0).toUpperCase()
+                )}
               </div>
               <div>
                 <strong>{detailItem.provider_name || detailItem.hirer_name}</strong>
@@ -2100,10 +2108,25 @@ export default function Home() {
         }}
         eyebrow="LET’S GET STARTED"
         title={modalTitle}
-        className={['booking', 'booking-work'].includes(modal) ? 'booking-dialog' : ''}
+        className={
+          ['booking', 'booking-work'].includes(modal)
+            ? 'booking-dialog'
+            : ['listing', 'post'].includes(modal)
+            ? 'wide-form-dialog'
+            : ''
+        }
         idPrefix="action-modal"
       >
-        <form className={['booking', 'booking-work'].includes(modal) ? 'booking-form' : undefined} onSubmit={submit}>
+        <form
+          className={
+            ['booking', 'booking-work'].includes(modal)
+              ? 'booking-form'
+              : ['listing', 'post'].includes(modal)
+              ? 'wide-form-grid'
+              : undefined
+          }
+          onSubmit={submit}
+        >
           {modal === 'auth/register' && field('name', 'Full name', 'Your full name', 'text', true, 'name')}
           {modal.startsWith('auth/') && (
             <>
@@ -2173,28 +2196,7 @@ export default function Home() {
               {field('title', modal === 'listing' ? 'Skill title' : 'Work title', modal === 'listing' ? 'e.g. Home Electrician' : 'e.g. Need plumber for kitchen sink')}
               {field('category', 'Category', 'e.g. Electrical, Plumbing, Dairy')}
               {field('city', 'City or district', 'e.g. Lucknow')}
-              {field('locality', 'Locality or village', 'e.g. Gomti Nagar')}
-              {Number.isFinite(area?.lat) && Number.isFinite(area?.lng) && (
-                <label className="booking-toggle">
-                  <input
-                    type="checkbox"
-                    checked={form.useMapPin === true}
-                    onChange={(e) => setForm({ ...form, useMapPin: e.target.checked })}
-                  />
-                  <span>Use my selected map pin ({areaLabel}) so nearby search finds this</span>
-                </label>
-              )}
-              {modal === 'listing' && (
-                <label className="area-form-label">
-                  <span>Other areas you serve (optional)</span>
-                  <input
-                    placeholder="e.g. Gomti Nagar, Aliganj"
-                    value={form.serviceAreas || ''}
-                    onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })}
-                  />
-                </label>
-              )}
-              {field('description', 'Description', 'Describe experience, tools, or requirements')}
+              {field('locality', 'Locality or village', 'e.g. Gomti Nagar (226010)')}
               {field(modal === 'listing' ? 'rate' : 'budget', modal === 'listing' ? 'Rate in ₹' : 'Budget in ₹', 'e.g. 500', 'number')}
               <Select
                 showLabel
@@ -2213,6 +2215,16 @@ export default function Home() {
                   })),
                 ]}
               />
+              {modal === 'listing' && (
+                <label className="span-full">
+                  <span>Other areas you serve (optional)</span>
+                  <input
+                    placeholder="e.g. Gomti Nagar, Aliganj"
+                    value={form.serviceAreas || ''}
+                    onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })}
+                  />
+                </label>
+              )}
               {modal === 'post' && (
                 <>
                   {field('headcount', 'People needed (default 1)', '1', 'number', false)}
@@ -2231,6 +2243,27 @@ export default function Home() {
                     />
                   </label>
                 </>
+              )}
+              <label className="span-full">
+                <span>Description</span>
+                <textarea
+                  required
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="Describe experience, tools, or work requirements..."
+                  value={form.description || ''}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              </label>
+              {Number.isFinite(area?.lat) && Number.isFinite(area?.lng) && (
+                <label className="booking-toggle span-full">
+                  <input
+                    type="checkbox"
+                    checked={form.useMapPin === true}
+                    onChange={(e) => setForm({ ...form, useMapPin: e.target.checked })}
+                  />
+                  <span>Use my selected map pin ({areaLabel}) so nearby search finds this</span>
+                </label>
               )}
             </>
           )}

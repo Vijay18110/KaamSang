@@ -270,36 +270,15 @@ export default function Manage({ token }) {
         onClose={() => setEdit(null)}
         eyebrow="UPDATE"
         title={edit?.type === 'listing' ? 'Edit skill listing' : 'Edit work post'}
+        className="wide-form-dialog"
         idPrefix="edit-post-modal"
       >
         {edit && (
-          <form onSubmit={save}>
+          <form className="wide-form-grid" onSubmit={save}>
             {field('title', 'Title')}
             {field('category', 'Category')}
             {field('city', 'City')}
             {field('locality', 'Locality or village')}
-            <label className="booking-toggle">
-              <input
-                type="checkbox"
-                checked={edit.item.useMapPin === true}
-                onChange={(e) =>
-                  setEdit({ ...edit, item: { ...edit.item, useMapPin: e.target.checked } })
-                }
-              />
-              <span>Update location with my selected marketplace map pin</span>
-            </label>
-            {edit.type === 'listing' && (
-              <label>
-                <span>Other service areas (comma separated)</span>
-                <input
-                  value={(edit.item.service_areas || []).join(',')}
-                  onChange={(e) =>
-                    setEdit({ ...edit, item: { ...edit.item, service_areas: e.target.value.split(',') } })
-                  }
-                />
-              </label>
-            )}
-            {field('description', 'Description')}
             {field(
               edit.type === 'listing' ? 'rate' : 'budget',
               edit.type === 'listing' ? 'Rate in ₹' : 'Budget in ₹',
@@ -317,7 +296,37 @@ export default function Manage({ token }) {
                 }))}
               />
             )}
-            <div className="card-actions">
+            {edit.type === 'listing' && (
+              <label className="span-full">
+                <span>Other service areas (comma separated)</span>
+                <input
+                  value={(edit.item.service_areas || []).join(',')}
+                  onChange={(e) =>
+                    setEdit({ ...edit, item: { ...edit.item, service_areas: e.target.value.split(',') } })
+                  }
+                />
+              </label>
+            )}
+            <label className="span-full">
+              <span>Description</span>
+              <textarea
+                required
+                rows={2}
+                value={edit.item.description ?? ''}
+                onChange={(e) => setEdit({ ...edit, item: { ...edit.item, description: e.target.value } })}
+              />
+            </label>
+            <label className="booking-toggle span-full">
+              <input
+                type="checkbox"
+                checked={edit.item.useMapPin === true}
+                onChange={(e) =>
+                  setEdit({ ...edit, item: { ...edit.item, useMapPin: e.target.checked } })
+                }
+              />
+              <span>Update location with my selected marketplace map pin</span>
+            </label>
+            <div className="card-actions span-full">
               <button className="button dark small" disabled={busy} type="submit">
                 {busy ? 'Saving…' : 'Save changes'}
               </button>
