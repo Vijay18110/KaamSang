@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 import ModalDialog from './ui-dialog';
-import { BriefcaseBusiness, Edit3, PauseCircle, PlayCircle, Sparkles } from 'lucide-react';
+import { BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle, Sparkles } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -105,31 +105,15 @@ export default function Manage({ token }) {
   return (
     <DashboardShell
       section="posts"
-      title="My posts"
-      description="Manage your published skills, open jobs, pricing, and map pins."
+      title="My Posts"
+      description="Manage your published skills, open jobs, pricing, and availability."
       stats={
         !loading
           ? [
-              { label: 'Skill listings', value: listings.length, note: 'Skills you offer' },
-              { label: 'Work posts', value: posts.length, note: 'Jobs you posted' },
-              {
-                label: 'Live jobs',
-                value: posts.filter((x) => x.status === 'published').length,
-                note: 'Open for applications',
-              },
+              { label: 'Skills', value: listings.length },
+              { label: 'Jobs', value: posts.length },
+              { label: 'Live', value: posts.filter((x) => x.status === 'published').length },
             ]
-          : null
-      }
-      chart={
-        !loading
-          ? {
-              title: 'Your portfolio',
-              items: [
-                { label: 'Skills', value: listings.length },
-                { label: 'Work posts', value: posts.length },
-                { label: 'Published work', value: posts.filter((x) => x.status === 'published').length },
-              ],
-            }
           : null
       }
     >
@@ -171,49 +155,52 @@ export default function Manage({ token }) {
               {listings.length === 0 ? (
                 <p className="activity-empty">You have not added a skill yet.</p>
               ) : (
-                listings.map((x) => (
-                  <div className="activity-row" key={x.id}>
-                    <div className="row-main">
-                      <p className="row-title">{x.title}</p>
-                      <small className="row-meta-line">
+                <div className="modern-mini-grid">
+                  {listings.map((x) => (
+                    <article className="mini-card" key={x.id}>
+                      <div className="mini-card-head">
+                        <span className="tag">{x.category}</span>
                         <span className={`status-pill status-${x.status || 'active'}`}>
                           {x.status || 'active'}
                         </span>
-                        <span>
-                          {' '}
-                          · {x.locality ? `${x.locality}, ` : ''}
-                          {x.city} · ₹{x.rate}/{x.rate_type}
-                        </span>
+                      </div>
+                      <h3>{x.title}</h3>
+                      <small>
+                        <MapPin size={12} aria-hidden="true" /> {x.locality ? `${x.locality}, ` : ''}
+                        {x.city}
                       </small>
-                    </div>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setEdit({ type: 'listing', item: { ...x } })}
-                      >
-                        <Edit3 size={13} aria-hidden="true" /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          update('listing', x.id, { status: x.status === 'paused' ? 'active' : 'paused' })
-                        }
-                      >
-                        {x.status === 'paused' ? (
-                          <>
-                            <PlayCircle size={13} aria-hidden="true" /> Resume
-                          </>
-                        ) : (
-                          <>
-                            <PauseCircle size={13} aria-hidden="true" /> Pause
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ))
+                      <strong>
+                        ₹{x.rate} <small>/ {x.rate_type}</small>
+                      </strong>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setEdit({ type: 'listing', item: { ...x } })}
+                        >
+                          <Edit3 size={13} aria-hidden="true" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            update('listing', x.id, { status: x.status === 'paused' ? 'active' : 'paused' })
+                          }
+                        >
+                          {x.status === 'paused' ? (
+                            <>
+                              <PlayCircle size={13} aria-hidden="true" /> Resume
+                            </>
+                          ) : (
+                            <>
+                              <PauseCircle size={13} aria-hidden="true" /> Pause
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
               )}
             </section>
           )}
@@ -226,49 +213,52 @@ export default function Manage({ token }) {
               {posts.length === 0 ? (
                 <p className="activity-empty">You have not posted work yet.</p>
               ) : (
-                posts.map((x) => (
-                  <div className="activity-row" key={x.id}>
-                    <div className="row-main">
-                      <p className="row-title">{x.title}</p>
-                      <small className="row-meta-line">
+                <div className="modern-mini-grid">
+                  {posts.map((x) => (
+                    <article className="mini-card" key={x.id}>
+                      <div className="mini-card-head">
+                        <span className="tag">{x.category}</span>
                         <span className={`status-pill status-${x.status}`}>{x.status}</span>
-                        <span>
-                          {' '}
-                          · {x.locality ? `${x.locality}, ` : ''}
-                          {x.city} · ₹{x.budget}
-                        </span>
-                      </small>
-                    </div>
-                    {x.can_manage && (
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setEdit({ type: 'post', item: { ...x } })}
-                        >
-                          <Edit3 size={13} aria-hidden="true" /> Edit
-                        </button>
-                        {x.status === 'published' ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => update('post', x.id, { status: 'closed' })}
-                          >
-                            Close
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => update('post', x.id, { status: 'published' })}
-                          >
-                            Reopen
-                          </button>
-                        )}
                       </div>
-                    )}
-                  </div>
-                ))
+                      <h3>{x.title}</h3>
+                      <small>
+                        <MapPin size={12} aria-hidden="true" /> {x.locality ? `${x.locality}, ` : ''}
+                        {x.city}
+                      </small>
+                      <strong>
+                        ₹{x.budget} <small>/ {x.work_type}</small>
+                      </strong>
+                      {x.can_manage && (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setEdit({ type: 'post', item: { ...x } })}
+                          >
+                            <Edit3 size={13} aria-hidden="true" /> Edit
+                          </button>
+                          {x.status === 'published' ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => update('post', x.id, { status: 'closed' })}
+                            >
+                              Close
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => update('post', x.id, { status: 'published' })}
+                            >
+                              Reopen
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
               )}
             </section>
           )}
