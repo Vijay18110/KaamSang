@@ -1748,14 +1748,16 @@ export default function Home() {
             </h1>
             <p id="area-description">Tap or drag the map pin, search a place, or choose a city to preview your radius.</p>
 
-            <LocationMap
-              value={areaDraft}
-              radiusKm={areaDraft.radiusKm || 10}
-              onChange={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
-              onLocate={(point) => {
-                setAreaDraft((current) => ({ ...current, ...point }));
-              }}
-            />
+            {areaOpen && (
+              <LocationMap
+                value={areaDraft}
+                radiusKm={areaDraft.radiusKm || 10}
+                onChange={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
+                onLocate={(point) => {
+                  setAreaDraft((current) => ({ ...current, ...point }));
+                }}
+              />
+            )}
 
             <form
               onSubmit={(e) => {
