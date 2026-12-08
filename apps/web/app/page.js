@@ -7,6 +7,7 @@ import Select from './select';
 import DateTimeField from './date-time-field';
 import LocationMap, { QUICK_CITIES } from './location-map';
 import ModalDialog, { closeDialogWithAnimation } from './ui-dialog';
+import GlassNav from './glass-nav';
 import {
   Activity,
   ArrowRight,
@@ -144,6 +145,7 @@ export default function Home() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState('');
+  const [pendingRoute, setPendingRoute] = useState('');
   const [headerHidden, setHeaderHidden] = useState(false);
 
   function pushToast(text, tone = 'success') {
@@ -766,9 +768,14 @@ export default function Home() {
             : {}
         );
         const nextAction = pendingAction;
+        const nextRoute = pendingRoute;
         setPendingAction('');
+        setPendingRoute('');
         setModal(nextAction || '');
         pushToast('Welcome back! You are signed in.');
+        if (!nextAction && nextRoute) {
+          router.push(nextRoute);
+        }
       } else if (modal === 'auth/register') {
         setModal('auth/login');
         pushToast('Account created! Please sign in.');
@@ -916,55 +923,6 @@ export default function Home() {
                 <ShieldAlert size={15} aria-hidden="true" />
                 Reports
               </button>
-            )}
-            {token && (
-              <>
-                <button
-                  type="button"
-                  className="text-btn"
-                  data-tip="Bookings, applications & notifications"
-                  data-tip-pos="bottom"
-                  onClick={() => router.push('/dashboard/activity')}
-                >
-                  <Activity size={15} aria-hidden="true" />
-                  Activity
-                  {unreadCount > 0 && (
-                    <span className="nav-badge" aria-label={`${unreadCount} unread notifications`}>
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="text-btn"
-                  data-tip="Edit or pause your listings & jobs"
-                  data-tip-pos="bottom"
-                  onClick={() => router.push('/dashboard/posts')}
-                >
-                  <ClipboardList size={15} aria-hidden="true" />
-                  My posts
-                </button>
-                <button
-                  type="button"
-                  className="text-btn"
-                  data-tip="Organizations & team hiring"
-                  data-tip-pos="bottom"
-                  onClick={() => router.push('/dashboard/business')}
-                >
-                  <Building2 size={15} aria-hidden="true" />
-                  Business
-                </button>
-                <button
-                  type="button"
-                  className="text-btn"
-                  data-tip="Personal profile, phone & schedule"
-                  data-tip-pos="bottom"
-                  onClick={() => router.push('/dashboard/profile')}
-                >
-                  <UserRound size={15} aria-hidden="true" />
-                  Profile
-                </button>
-              </>
             )}
             <button
               type="button"
@@ -1876,26 +1834,18 @@ export default function Home() {
         <span>Made for every skill &amp; every opportunity.</span>
       </footer>
 
-      {/* Mobile bottom quick navigation bar */}
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-        <a href="#discover" className="is-active">
-          <Search size={18} aria-hidden="true" />
-          <span>Explore</span>
-        </a>
-        <button type="button" onClick={() => setAreaOpen(true)}>
-          <MapPin size={18} aria-hidden="true" />
-          <span>Area</span>
-        </button>
-        <button type="button" onClick={() => requireAuth(tab === 'people' ? 'listing' : 'post')}>
-          <Plus size={18} aria-hidden="true" />
-          <span>{tab === 'people' ? 'Add skill' : 'Post job'}</span>
-        </button>
-        <button type="button" onClick={() => (token ? router.push('/dashboard/activity') : open('auth/login'))}>
-          <Bell size={18} aria-hidden="true" />
-          <span>{token ? 'Activity' : 'Log in'}</span>
-          {unreadCount > 0 && <em className="bottom-badge">{unreadCount}</em>}
-        </button>
-      </nav>
+      <GlassNav
+        active="explore"
+        unreadCount={unreadCount}
+        onNavigate={(item) => {
+          if (item.key !== 'explore' && !token) {
+            setPendingRoute(item.href);
+            open('auth/login');
+            return false;
+          }
+          return true;
+        }}
+      />
 
       {/* Floating Back-to-Top button on long scroll */}
       {showTopBtn && (
@@ -2144,6 +2094,7 @@ export default function Home() {
         onClose={() => {
           setModal('');
           setPendingAction('');
+          setPendingRoute('');
           setFormError('');
           setShowPassword(false);
         }}
