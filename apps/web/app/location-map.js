@@ -1,14 +1,423 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Crosshair, LocateFixed, Minus, Plus, Search } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
-export default function LocationMap({value,onChange,onLocate}){
- const element=useRef(null),map=useRef(null),marker=useRef(null),leaflet=useRef(null),change=useRef(onChange);
- const [error,setError]=useState(''),[locating,setLocating]=useState(false),[ready,setReady]=useState(false);
- const alive=useRef(true),request=useRef(null),lookupId=useRef(0);const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
- change.current=onChange;
- useEffect(()=>{alive.current=true;let cancelled=false;import('leaflet').then(module=>{if(cancelled||!element.current)return;const L=module.default||module;leaflet.current=L;const initial=Number.isFinite(value?.lat)&&Number.isFinite(value?.lng)?[value.lat,value.lng]:[26.8467,80.9462];const instance=L.map(element.current,{scrollWheelZoom:false}).setView(initial,value?.lat!=null?14:5);map.current=instance;L.tileLayer(process.env.NEXT_PUBLIC_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'}).addTo(instance);const setMarker=coords=>{if(marker.current)marker.current.setLatLng(coords);else marker.current=L.circleMarker(coords,{radius:9,color:'#fff',weight:3,fillColor:'#256044',fillOpacity:1}).addTo(instance)};if(value?.lat!=null&&value?.lng!=null)setMarker(initial);instance.on('click',e=>{const lat=Number(e.latlng.lat.toFixed(6)),lng=Number(e.latlng.lng.toFixed(6));setMarker([lat,lng]);const id=++lookupId.current;request.current?.abort();setLocating(false);const controller=new AbortController();request.current=controller;change.current({lat,lng,city:'',locality:''});setError('');fetch(`${base}/locations/reverse?lat=${lat}&lng=${lng}`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(result=>{if(alive.current&&id===lookupId.current)change.current({lat,lng,city:result.city||'',locality:result.locality||''})}).catch(err=>{if(err.name!=='AbortError'&&alive.current&&id===lookupId.current)setError('Address name unavailable; the selected pin still works for nearby search.')})});setReady(true);setTimeout(()=>instance.invalidateSize(),0)}).catch(()=>setError('Map load nahi hua. Aap manually city aur locality bhar sakte hain.'));return()=>{cancelled=true;alive.current=false;request.current?.abort();map.current?.remove();map.current=null;marker.current=null}},[]);
- function locate(){if(!navigator.geolocation){setError('Current location is unavailable in this browser. Choose a pin on the map.');return}setLocating(true);setError('');const id=++lookupId.current;request.current?.abort();navigator.geolocation.getCurrentPosition(async position=>{if(!alive.current||id!==lookupId.current)return;const lat=Number(position.coords.latitude.toFixed(6)),lng=Number(position.coords.longitude.toFixed(6));let point={lat,lng,city:'',locality:''};try{const controller=new AbortController();request.current=controller;const timer=setTimeout(()=>controller.abort(),6000);try{const params=new URLSearchParams({latitude:String(lat),longitude:String(lng),localityLanguage:'en'});const response=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`,{signal:controller.signal});if(!response.ok)throw Error('Lookup failed');const result=await response.json();point={...point,city:result.city||result.locality||'',locality:result.locality&&result.locality!==result.city?result.locality:''}}finally{clearTimeout(timer)}}catch{}if(!alive.current||id!==lookupId.current)return;change.current(point);onLocate?.(point);setLocating(false)},err=>{if(!alive.current||id!==lookupId.current)return;setError(err.code===1?'Location permission was denied. Choose a pin on the map.':'Current location unavailable. Choose a pin on the map.');setLocating(false)},{enableHighAccuracy:true,timeout:12000,maximumAge:0})}
+export const QUICK_CITIES = [
+  { city: 'Lucknow', locality: 'Hazratganj', lat: 26.8467, lng: 80.9462 },
+  { city: 'New Delhi', locality: 'Connaught Place', lat: 28.6315, lng: 77.2167 },
+  { city: 'Mumbai', locality: 'Andheri West', lat: 19.1197, lng: 72.8464 },
+  { city: 'Bengaluru', locality: 'Indiranagar', lat: 12.9784, lng: 77.6408 },
+  { city: 'Jaipur', locality: 'Malviya Nagar', lat: 26.8549, lng: 75.8243 },
+  { city: 'Patna', locality: 'Boring Road', lat: 25.6156, lng: 85.1186 },
+  { city: 'Varanasi', locality: 'Lanka', lat: 25.2797, lng: 83.0005 },
+  { city: 'Pune', locality: 'Kothrud', lat: 18.5074, lng: 73.8077 },
+  { city: 'Hyderabad', locality: 'Madhapur', lat: 17.4483, lng: 78.3915 },
+];
 
- return <div className="location-map-wrap"><button type="button" className="locate-button" onClick={locate} disabled={locating}>{locating?'Finding your area…':'◎ Use current location'}</button><p className="map-help">Tap the map to choose a location, or use your current location. For current location, coordinates and IP are sent to BigDataCloud to identify your area.</p><div ref={element} className="location-map" aria-label="Map: click to place a location pin"/>{!ready&&!error&&<small>Loading map…</small>}{value?.lat!=null&&value?.lng!=null&&<small className="map-coordinates">Pin selected: {value.lat.toFixed(5)}, {value.lng.toFixed(5)}</small>}{error&&<p role="status" className="map-error">{error}</p>}</div>;
+export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }) {
+  const element = useRef(null);
+  const map = useRef(null);
+  const marker = useRef(null);
+  const circle = useRef(null);
+  const leaflet = useRef(null);
+  const change = useRef(onChange);
+  const alive = useRef(true);
+  const request = useRef(null);
+  const lookupId = useRef(0);
+
+  const [error, setError] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [ready, setReady] = useState(false);
+
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+  change.current = onChange;
+
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  function placePin(coords, zoom, animate = true) {
+    const L = leaflet.current;
+    const instance = map.current;
+    if (!L || !instance) return;
+
+    if (marker.current) {
+      marker.current.setLatLng(coords);
+    } else {
+      const icon = L.divIcon({
+        className: 'ks-map-pin',
+        html: '<span class="ks-map-pin-pulse"></span><span class="ks-map-pin-core"></span>',
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
+      marker.current = L.marker(coords, { icon, draggable: true }).addTo(instance);
+      marker.current.on('dragend', () => {
+        const pos = marker.current.getLatLng();
+        handleCoordinatePick(pos.lat, pos.lng, { recenter: false });
+      });
+    }
+
+    if (circle.current) {
+      circle.current.setLatLng(coords);
+      circle.current.setRadius((Number(radiusKm) || 10) * 1000);
+    } else {
+      circle.current = L.circle(coords, {
+        radius: (Number(radiusKm) || 10) * 1000,
+        color: '#256044',
+        weight: 2,
+        opacity: 0.65,
+        fillColor: '#69a653',
+        fillOpacity: 0.14,
+      }).addTo(instance);
+    }
+
+    if (animate && !prefersReducedMotion()) {
+      if (zoom) {
+        instance.flyTo(coords, zoom, { duration: 0.65 });
+      } else {
+        const bounds = circle.current.getBounds();
+        instance.flyToBounds(bounds, { padding: [24, 24], maxZoom: 14, duration: 0.65 });
+      }
+    } else if (zoom) {
+      instance.setView(coords, zoom, { animate: false });
+    }
+  }
+
+  function handleCoordinatePick(rawLat, rawLng, { recenter = true, presetCity, presetLocality } = {}) {
+    const lat = Number(Number(rawLat).toFixed(6));
+    const lng = Number(Number(rawLng).toFixed(6));
+    placePin([lat, lng], recenter ? 13 : undefined, recenter);
+
+    const id = ++lookupId.current;
+    request.current?.abort();
+    setLocating(false);
+    setError('');
+
+    if (presetCity || presetLocality) {
+      change.current({ lat, lng, city: presetCity || '', locality: presetLocality || '' });
+      return;
+    }
+
+    change.current({ lat, lng, city: '', locality: '' });
+    const controller = new AbortController();
+    request.current = controller;
+
+    fetch(`${base}/locations/reverse?lat=${lat}&lng=${lng}`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((result) => {
+        if (alive.current && id === lookupId.current) {
+          change.current({ lat, lng, city: result.city || '', locality: result.locality || '' });
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError' && alive.current && id === lookupId.current) {
+          // Optional fallback silently keeps coordinates usable for radius search
+          setError('Pin saved. Type city/locality below if needed.');
+        }
+      });
+  }
+
+  useEffect(() => {
+    alive.current = true;
+    let cancelled = false;
+
+    import('leaflet')
+      .then((module) => {
+        if (cancelled || !element.current) return;
+        const L = module.default || module;
+        leaflet.current = L;
+
+        const hasCoords = Number.isFinite(value?.lat) && Number.isFinite(value?.lng);
+        const initial = hasCoords ? [value.lat, value.lng] : [26.8467, 80.9462];
+
+        const instance = L.map(element.current, {
+          scrollWheelZoom: false,
+          zoomControl: false,
+        }).setView(initial, hasCoords ? 12 : 5);
+
+        map.current = instance;
+
+        L.tileLayer(process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+        }).addTo(instance);
+
+        if (hasCoords) {
+          placePin(initial, 12, false);
+        }
+
+        instance.on('click', (e) => {
+          handleCoordinatePick(e.latlng.lat, e.latlng.lng, { recenter: false });
+        });
+
+        setReady(true);
+        setTimeout(() => instance.invalidateSize(), 60);
+      })
+      .catch(() => {
+        setError('Map could not load. Choose a quick city below or enter your area.');
+      });
+
+    return () => {
+      cancelled = true;
+      alive.current = false;
+      request.current?.abort();
+      map.current?.remove();
+      map.current = null;
+      marker.current = null;
+      circle.current = null;
+    };
+  }, []);
+
+  // Keep radius circle smoothly synchronized when user changes radius dropdown or selects preset
+  useEffect(() => {
+    if (!ready || !map.current || !leaflet.current) return;
+    if (Number.isFinite(value?.lat) && Number.isFinite(value?.lng)) {
+      const coords = [value.lat, value.lng];
+      if (circle.current) {
+        circle.current.setLatLng(coords);
+        circle.current.setRadius((Number(radiusKm) || 10) * 1000);
+        if (!prefersReducedMotion()) {
+          map.current.flyToBounds(circle.current.getBounds(), { padding: [24, 24], maxZoom: 14, duration: 0.45 });
+        }
+      } else {
+        placePin(coords, undefined, true);
+      }
+    }
+  }, [radiusKm, value?.lat, value?.lng, ready]);
+
+  function locate() {
+    if (!navigator.geolocation) {
+      setError('GPS unavailable in this browser. Tap the map or pick a city below.');
+      return;
+    }
+    setLocating(true);
+    setError('');
+    const id = ++lookupId.current;
+    request.current?.abort();
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        if (!alive.current || id !== lookupId.current) return;
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lng = Number(position.coords.longitude.toFixed(6));
+        let point = { lat, lng, city: '', locality: '' };
+        try {
+          const controller = new AbortController();
+          request.current = controller;
+          const timer = setTimeout(() => controller.abort(), 6000);
+          try {
+            const params = new URLSearchParams({
+              latitude: String(lat),
+              longitude: String(lng),
+              localityLanguage: 'en',
+            });
+            const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, {
+              signal: controller.signal,
+            });
+            if (response.ok) {
+              const result = await response.json();
+              point = {
+                ...point,
+                city: result.city || result.locality || '',
+                locality: result.locality && result.locality !== result.city ? result.locality : '',
+              };
+            }
+          } finally {
+            clearTimeout(timer);
+          }
+        } catch {}
+
+        if (!alive.current || id !== lookupId.current) return;
+        placePin([lat, lng], 13, true);
+        change.current(point);
+        onLocate?.(point);
+        setLocating(false);
+      },
+      (err) => {
+        if (!alive.current || id !== lookupId.current) return;
+        setError(
+          err.code === 1
+            ? 'Location permission denied. Tap the map or pick a city below.'
+            : 'Location unavailable. Tap the map or pick a city below.'
+        );
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
+
+  async function searchPlace(e) {
+    e.preventDefault();
+    const q = searchText.trim();
+    if (!q) return;
+
+    const localMatch = QUICK_CITIES.find(
+      (c) => c.city.toLowerCase().includes(q.toLowerCase()) || c.locality.toLowerCase().includes(q.toLowerCase())
+    );
+    if (localMatch && q.length < 4) {
+      handleCoordinatePick(localMatch.lat, localMatch.lng, {
+        recenter: true,
+        presetCity: localMatch.city,
+        presetLocality: localMatch.locality,
+      });
+      return;
+    }
+
+    setSearching(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({ q, format: 'json', limit: '1', addressdetails: '1' });
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) throw Error();
+      const hits = await res.json();
+      if (!hits?.length) {
+        if (localMatch) {
+          handleCoordinatePick(localMatch.lat, localMatch.lng, {
+            recenter: true,
+            presetCity: localMatch.city,
+            presetLocality: localMatch.locality,
+          });
+        } else {
+          setError('Place not found. Try tapping directly on the map or selecting a city chip.');
+        }
+        return;
+      }
+      const hit = hits[0];
+      const a = hit.address || {};
+      const city = a.city || a.town || a.village || a.state_district || q;
+      const locality = a.suburb || a.neighbourhood || a.quarter || a.road || '';
+      handleCoordinatePick(Number(hit.lat), Number(hit.lon), {
+        recenter: true,
+        presetCity: city,
+        presetLocality: locality,
+      });
+    } catch {
+      if (localMatch) {
+        handleCoordinatePick(localMatch.lat, localMatch.lng, {
+          recenter: true,
+          presetCity: localMatch.city,
+          presetLocality: localMatch.locality,
+        });
+      } else {
+        setError('Search unavailable right now. Tap on the map or pick a city chip.');
+      }
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function recenter() {
+    if (!map.current) return;
+    if (circle.current) {
+      map.current.flyToBounds(circle.current.getBounds(), { padding: [24, 24], maxZoom: 14, duration: 0.5 });
+    } else if (Number.isFinite(value?.lat) && Number.isFinite(value?.lng)) {
+      map.current.flyTo([value.lat, value.lng], 13, { duration: 0.5 });
+    }
+  }
+
+  return (
+    <div className="location-map-wrap">
+      <div className="map-toolbar">
+        <button type="button" className="locate-button" onClick={locate} disabled={locating}>
+          <LocateFixed size={16} aria-hidden="true" />
+          <span>{locating ? 'Detecting GPS…' : 'Use current location'}</span>
+        </button>
+      </div>
+
+      <form className="map-search-bar" onSubmit={searchPlace}>
+        <Search size={15} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search city or neighbourhood"
+          placeholder="Search city, town, or area..."
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+        />
+        <button type="submit" disabled={searching || !searchText.trim()}>
+          {searching ? '…' : 'Find'}
+        </button>
+      </form>
+
+      <div className="map-city-chips" role="group" aria-label="Quick city selection">
+        {QUICK_CITIES.map((preset) => {
+          const isSelected =
+            value?.city?.toLowerCase() === preset.city.toLowerCase() &&
+            Math.abs((value?.lat ?? 0) - preset.lat) < 0.05;
+          return (
+            <button
+              key={preset.city}
+              type="button"
+              className={`map-chip ${isSelected ? 'is-selected' : ''}`}
+              onClick={() =>
+                handleCoordinatePick(preset.lat, preset.lng, {
+                  recenter: true,
+                  presetCity: preset.city,
+                  presetLocality: preset.locality,
+                })
+              }
+            >
+              {preset.city}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="map-stage">
+        <div
+          ref={element}
+          className="location-map"
+          aria-label="Interactive map: tap or drag pin to select search area"
+        />
+        <div className="map-floating-controls" role="group" aria-label="Map zoom controls">
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => map.current?.zoomIn()}
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => map.current?.zoomOut()}
+          >
+            <Minus size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Center on selected pin"
+            onClick={recenter}
+            disabled={!Number.isFinite(value?.lat)}
+          >
+            <Crosshair size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div className="map-meta-row">
+        {!ready && !error && <small>Loading interactive map…</small>}
+        {Number.isFinite(value?.lat) && Number.isFinite(value?.lng) ? (
+          <small className="map-coordinates">
+            Pin: {[value.locality, value.city].filter(Boolean).join(', ') || `${value.lat.toFixed(4)}, ${value.lng.toFixed(4)}`} · {radiusKm} km radius
+          </small>
+        ) : (
+          <small className="map-help">Tap anywhere on the map, drag the pin, or pick a city above.</small>
+        )}
+      </div>
+
+      {error && (
+        <p role="status" className="map-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }

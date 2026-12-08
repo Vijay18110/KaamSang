@@ -1,22 +1,359 @@
 'use client';
-import {apiFetch} from './auth-client';
-import {useEffect,useState} from 'react';
+import { apiFetch } from './auth-client';
+import { useEffect, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
-const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
-const blank={name:'',businessType:'',city:'',description:''};
-export default function Business({token}){
- const [items,setItems]=useState([]),[form,setForm]=useState(blank),[editing,setEditing]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[invitations,setInvitations]=useState([]),[selected,setSelected]=useState(''),[members,setMembers]=useState([]),[inviteId,setInviteId]=useState(''),[inviteRole,setInviteRole]=useState('manager');
- async function call(path,method='GET',body){const r=await apiFetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=r.status===204?{}:await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
- async function refresh(){const [result,pending]=await Promise.all([call('/organizations'),call('/organization-invitations')]);setItems(result.data);setInvitations(pending.data)}
- async function loadMembers(orgId){try{const data=await call(`/organizations/${orgId}/members`);setSelected(orgId);setMembers(data.data)}catch(e){setNotice(e.message)}}
- async function respond(id,status){try{await call(`/organization-invitations/${id}/respond`,'POST',{status});await refresh();setNotice(`Invitation ${status}.`)}catch(e){setNotice(e.message)}}
- async function invite(e){e.preventDefault();setBusy(true);try{await call(`/organizations/${selected}/invitations`,'POST',{userId:inviteId.trim(),role:inviteRole});setInviteId('');await loadMembers(selected);setNotice('Invitation sent.')}catch(err){setNotice(err.message)}finally{setBusy(false)}}
- async function changeRole(userId,role){setBusy(true);try{await call(`/organizations/${selected}/members/${userId}`,'PATCH',{role});await loadMembers(selected);setNotice('Role updated.')}catch(err){setNotice(err.message)}finally{setBusy(false)}}
- async function removeMember(userId){setBusy(true);try{await call(`/organizations/${selected}/members/${userId}`,'DELETE');await loadMembers(selected);setNotice('Member removed.')}catch(err){setNotice(err.message)}finally{setBusy(false)}}
- useEffect(()=>{refresh().catch(e=>setNotice(e.message)).finally(()=>setLoading(false))},[token]);
- async function submit(e){e.preventDefault();setBusy(true);try{await call(editing?`/organizations/${editing}`:'/organizations',editing?'PATCH':'POST',form);await refresh();setForm(blank);setEditing('');setNotice('Organization saved.')}catch(err){setNotice(err.message)}finally{setBusy(false)}}
- function edit(x){setEditing(x.id);setForm({name:x.name,businessType:x.business_type,city:x.city,description:x.description||''});setNotice('')}
- const field=(key,label,required=true)=><label>{label}<input required={required} maxLength={key==='description'?1000:100} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>;
- return <DashboardShell section="business" title="Business" description="Bring your team together and manage hiring in one place." stats={!loading?[{label:'Organizations',value:items.length,note:'Businesses you belong to'},{label:'Owned by you',value:items.filter(x=>x.role==='owner').length,note:'Organizations you manage'},{label:'Invitations',value:invitations.length,note:'Awaiting your response'}]:null} chart={!loading?{title:'Your organization roles',items:['owner','manager','viewer'].map(role=>({label:role[0].toUpperCase()+role.slice(1),value:items.filter(x=>x.role===role).length}))}:null}><p className="activity-empty">Create a profile, then choose it when posting work. Owners can invite managers or viewers using their KaamSang account IDs.</p>{notice&&<p className="notice" role="status">{notice}</p>}<h3 className="saved-heading">Invitations</h3>{invitations.length===0?<p className="activity-empty">No pending invitations.</p>:invitations.map(x=><div className="activity-row" key={x.id}><p>{x.organization_name}<small>{x.role} invitation</small></p><div><button onClick={()=>respond(x.id,'accepted')}>Accept</button><button onClick={()=>respond(x.id,'declined')}>Decline</button></div></div>)}{loading?<p>Loading…</p>:items.length===0?<p className="activity-empty">No organizations added yet.</p>:items.map(x=><div className="activity-row" key={x.id}><p>{x.name}<small>{x.business_type} · {x.city} · {x.role}</small></p>{x.role==='owner'&&<div><button onClick={()=>edit(x)}>Edit</button><button onClick={()=>loadMembers(x.id)}>Members</button></div>}</div>)}{selected&&<section><h3 className="saved-heading">Organization members</h3>{members.length===0?<p className="activity-empty">No members yet.</p>:members.map(m=><div className="activity-row" key={m.id}><p>{m.name}<small>{m.role} · {m.status}</small></p><div>{m.status==='active'&&<button disabled={busy} onClick={()=>changeRole(m.user_id,m.role==='manager'?'viewer':'manager')}>Make {m.role==='manager'?'viewer':'manager'}</button>}<button disabled={busy} onClick={()=>removeMember(m.user_id)}>Remove</button></div></div>)}<form className="manage-form" onSubmit={invite}><label>Invite by account ID<input required maxLength={100} value={inviteId} onChange={e=>setInviteId(e.target.value)}/></label><label>Role<Select label="Role" value={inviteRole} onChange={setInviteRole} options={[{value:'manager',label:'Hiring manager'},{value:'viewer',label:'Read-only viewer'}]}/></label><button className="button dark small" disabled={busy}>Send invitation</button></form><button className="switch" onClick={()=>setSelected('')}>Close members</button></section>}<form className="manage-form" onSubmit={submit}><h3>{editing?'Edit organization':'Add organization'}</h3>{field('name','Organization name')}{field('businessType','Business type')}{field('city','City')}{field('description','Description',false)}<div className="card-actions"><button className="button dark small" disabled={busy} type="submit">Save organization</button>{editing&&<button type="button" onClick={()=>{setEditing('');setForm(blank)}}>Cancel</button>}</div></form></DashboardShell>;
+import ModalDialog from './ui-dialog';
+import { Building2, Edit3, Mail, Plus, Users } from 'lucide-react';
+
+const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+const blank = { name: '', businessType: '', city: '', description: '' };
+
+export default function Business({ token }) {
+  const [items, setItems] = useState([]);
+  const [form, setForm] = useState(blank);
+  const [editing, setEditing] = useState('');
+  const [orgModalOpen, setOrgModalOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [invitations, setInvitations] = useState([]);
+  const [selected, setSelected] = useState('');
+  const [members, setMembers] = useState([]);
+  const [inviteId, setInviteId] = useState('');
+  const [inviteRole, setInviteRole] = useState('manager');
+
+  async function call(path, method = 'GET', body) {
+    const r = await apiFetch(base + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = r.status === 204 ? {} : await r.json();
+    if (!r.ok) throw Error(data.error || 'Request failed');
+    return data;
+  }
+
+  async function refresh() {
+    const [result, pending] = await Promise.all([call('/organizations'), call('/organization-invitations')]);
+    setItems(result.data || []);
+    setInvitations(pending.data || []);
+  }
+
+  async function loadMembers(orgId) {
+    try {
+      const data = await call(`/organizations/${orgId}/members`);
+      setSelected(orgId);
+      setMembers(data.data || []);
+    } catch (e) {
+      setNotice(e.message);
+    }
+  }
+
+  async function respond(id, status) {
+    try {
+      await call(`/organization-invitations/${id}/respond`, 'POST', { status });
+      await refresh();
+      setNotice(`Invitation ${status}.`);
+    } catch (e) {
+      setNotice(e.message);
+    }
+  }
+
+  async function invite(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await call(`/organizations/${selected}/invitations`, 'POST', {
+        userId: inviteId.trim(),
+        role: inviteRole,
+      });
+      setInviteId('');
+      await loadMembers(selected);
+      setNotice('Invitation sent.');
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeRole(userId, role) {
+    setBusy(true);
+    try {
+      await call(`/organizations/${selected}/members/${userId}`, 'PATCH', { role });
+      await loadMembers(selected);
+      setNotice('Role updated.');
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeMember(userId) {
+    setBusy(true);
+    try {
+      await call(`/organizations/${selected}/members/${userId}`, 'DELETE');
+      await loadMembers(selected);
+      setNotice('Member removed.');
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh()
+      .catch((e) => setNotice(e.message))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await call(editing ? `/organizations/${editing}` : '/organizations', editing ? 'PATCH' : 'POST', form);
+      await refresh();
+      setForm(blank);
+      setEditing('');
+      setOrgModalOpen(false);
+      setNotice('Organization saved.');
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startEdit(x) {
+    setEditing(x.id);
+    setForm({ name: x.name, businessType: x.business_type, city: x.city, description: x.description || '' });
+    setOrgModalOpen(true);
+    setNotice('');
+  }
+
+  const field = (key, label, required = true) => (
+    <label>
+      <span>{label}</span>
+      <input
+        required={required}
+        maxLength={key === 'description' ? 1000 : 100}
+        value={form[key]}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      />
+    </label>
+  );
+
+  return (
+    <DashboardShell
+      section="business"
+      title="Business"
+      description="Create organization profiles, invite hiring managers, and publish team jobs."
+      stats={
+        !loading
+          ? [
+              { label: 'Organizations', value: items.length, note: 'Teams you belong to' },
+              {
+                label: 'Owned by you',
+                value: items.filter((x) => x.role === 'owner').length,
+                note: 'Full admin access',
+              },
+              { label: 'Invitations', value: invitations.length, note: 'Awaiting your reply' },
+            ]
+          : null
+      }
+      chart={
+        !loading
+          ? {
+              title: 'Your roles',
+              items: ['owner', 'manager', 'viewer'].map((role) => ({
+                label: role[0].toUpperCase() + role.slice(1),
+                value: items.filter((x) => x.role === role).length,
+              })),
+            }
+          : null
+      }
+    >
+      <div className="section-header-row">
+        <p className="activity-empty">
+          Publish work as an organization and invite team members using their KaamSang account ID.
+        </p>
+        <button
+          type="button"
+          className="button dark small"
+          onClick={() => {
+            setEditing('');
+            setForm(blank);
+            setOrgModalOpen(true);
+          }}
+        >
+          <Plus size={15} aria-hidden="true" /> New organization
+        </button>
+      </div>
+
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+
+      {invitations.length > 0 && (
+        <section className="activity-section">
+          <h3>
+            <Mail size={16} aria-hidden="true" /> Pending invitations
+          </h3>
+          {invitations.map((x) => (
+            <div className="activity-row" key={x.id}>
+              <div>
+                <p className="row-title">{x.organization_name}</p>
+                <small>
+                  <span className="status-pill status-requested">{x.role} invitation</span>
+                </small>
+              </div>
+              <div className="row-actions">
+                <button type="button" className="btn-primary-sm" onClick={() => respond(x.id, 'accepted')}>
+                  Accept
+                </button>
+                <button type="button" onClick={() => respond(x.id, 'declined')}>
+                  Decline
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="activity-section">
+        <h3>
+          <Building2 size={16} aria-hidden="true" /> Your organizations
+        </h3>
+        {loading ? (
+          <p className="activity-empty">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="activity-empty">No organizations added yet.</p>
+        ) : (
+          items.map((x) => (
+            <div className="activity-row" key={x.id}>
+              <div>
+                <p className="row-title">{x.name}</p>
+                <small className="row-meta-line">
+                  <span className="status-pill status-active">{x.role}</span>
+                  <span>
+                    {' '}
+                    · {x.business_type} · {x.city}
+                  </span>
+                </small>
+              </div>
+              {x.role === 'owner' && (
+                <div className="row-actions">
+                  <button type="button" onClick={() => startEdit(x)}>
+                    <Edit3 size={13} aria-hidden="true" /> Edit
+                  </button>
+                  <button type="button" className="btn-primary-sm" onClick={() => loadMembers(x.id)}>
+                    <Users size={13} aria-hidden="true" /> Members
+                  </button>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </section>
+
+      <ModalDialog
+        open={Boolean(selected)}
+        onClose={() => setSelected('')}
+        eyebrow="TEAM"
+        title="Organization members"
+        className="activity-dialog"
+        idPrefix="org-members-modal"
+      >
+        {selected && (
+          <div>
+            {members.length === 0 ? (
+              <p className="activity-empty">No members yet.</p>
+            ) : (
+              members.map((m) => (
+                <div className="activity-row" key={m.id}>
+                  <div>
+                    <p className="row-title">{m.name}</p>
+                    <small>
+                      <span className="status-pill status-active">{m.role}</span> · {m.status}
+                    </small>
+                  </div>
+                  <div className="row-actions">
+                    {m.status === 'active' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => changeRole(m.user_id, m.role === 'manager' ? 'viewer' : 'manager')}
+                      >
+                        Make {m.role === 'manager' ? 'viewer' : 'manager'}
+                      </button>
+                    )}
+                    <button type="button" disabled={busy} onClick={() => removeMember(m.user_id)}>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+
+            <form className="manage-form" onSubmit={invite}>
+              <h2>Invite a team member</h2>
+              <label>
+                <span>Account ID</span>
+                <input
+                  required
+                  maxLength={100}
+                  placeholder="Paste user's account ID from Profile"
+                  value={inviteId}
+                  onChange={(e) => setInviteId(e.target.value)}
+                />
+              </label>
+              <Select
+                showLabel
+                label="Role"
+                value={inviteRole}
+                onChange={setInviteRole}
+                options={[
+                  { value: 'manager', label: 'Hiring manager' },
+                  { value: 'viewer', label: 'Read-only viewer' },
+                ]}
+              />
+              <button className="button dark small" disabled={busy} type="submit">
+                Send invitation
+              </button>
+            </form>
+          </div>
+        )}
+      </ModalDialog>
+
+      <ModalDialog
+        open={orgModalOpen}
+        onClose={() => {
+          setOrgModalOpen(false);
+          setEditing('');
+          setForm(blank);
+        }}
+        eyebrow="ORGANIZATION"
+        title={editing ? 'Edit organization' : 'Add organization'}
+        idPrefix="org-form-modal"
+      >
+        <form onSubmit={submit}>
+          {field('name', 'Organization name')}
+          {field('businessType', 'Business type')}
+          {field('city', 'City')}
+          {field('description', 'Description', false)}
+          <button className="button dark" disabled={busy} type="submit">
+            {busy ? 'Saving…' : 'Save organization'}
+          </button>
+        </form>
+      </ModalDialog>
+    </DashboardShell>
+  );
 }
