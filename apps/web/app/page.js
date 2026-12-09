@@ -1,25 +1,32 @@
 'use client';
-import { apiFetch, saveSession, clearSession } from './auth-client';
+import { apiFetch, saveSession, clearSession, friendlyError } from './auth-client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Moderation from './moderation';
 import Select from './select';
-import DateTimeField from './date-time-field';
 import LocationMap, { QUICK_CITIES } from './location-map';
 import ModalDialog, { closeDialogWithAnimation } from './ui-dialog';
+import GlassNav from './glass-nav';
+import ActionModalForm from './action-modal-form';
+import CardMenu from './card-menu';
 import {
   Activity,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
+  Award,
+  Ban,
   Bell,
   BookOpen,
   BriefcaseBusiness,
   Building2,
+  CalendarPlus,
   Check,
   ChevronDown,
   ClipboardList,
   Clock,
   Compass,
+  Flag,
   HardHat,
   Heart,
   HeartHandshake,
@@ -69,6 +76,9 @@ export default function Home() {
   const mobileDrawerRef = useRef(null);
   const mobileScrollerRef = useRef(null);
   const mobileSheetRef = useRef(null);
+  const loadMoreRef = useRef(null);
+  const fetchingPageRef = useRef(0);
+  const lastFeedKeyRef = useRef('');
 
   const [area, setArea] = useState(null);
   const [areaOpen, setAreaOpen] = useState(false);
@@ -82,8 +92,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [modal, setModal] = useState('');
-  const [form, setForm] = useState({});
   const [token, setToken] = useState('');
+  const [me, setMe] = useState(null);
   const [toast, setToast] = useState(null);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -128,6 +138,8 @@ export default function Home() {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [showTopBtn, setShowTopBtn] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);
   const [sortBy, setSortBy] = useState('default');
   const [viewMode, setViewMode] = useState('grid');
@@ -135,6 +147,7 @@ export default function Home() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState('');
+  const [pendingRoute, setPendingRoute] = useState('');
   const [headerHidden, setHeaderHidden] = useState(false);
 
   function pushToast(text, tone = 'success') {
@@ -147,15 +160,30 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Progressive enhancement scroll-hide fallback for sticky header when scroll-state container queries aren't supported
+  // Dismiss focus-pinned [data-tip] tooltips when tapping or clicking outside
   useEffect(() => {
-    if (typeof window === 'undefined' || CSS.supports('container-type', 'scroll-state')) return;
+    const onPointerDown = (e) => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.hasAttribute('data-tip') && !active.contains(e.target)) {
+        active.blur();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, []);
+
+  // Track scroll position for Back-to-Top button & fallback sticky header hide
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const supportsScrollState = CSS.supports('container-type', 'scroll-state');
     let lastY = window.scrollY;
     const onScroll = () => {
       const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
-      if (y === lastY) return;
-      setHeaderHidden(y > lastY && y > 76);
-      lastY = y;
+      setShowTopBtn(y > 900);
+      if (!supportsScrollState && y !== lastY) {
+        setHeaderHidden(y > lastY && y > 76);
+        lastY = y;
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -201,6 +229,7 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     if (!token) {
+      setMe(null);
       setIsAdmin(false);
       setUnreadCount(0);
       setOrganizations([]);
@@ -221,38 +250,69 @@ export default function Home() {
     ])
       .then(([user, notifRes, orgRes, savedRes]) => {
         if (!active) return;
+        setMe(user || null);
         setIsAdmin(Boolean(user?.is_admin));
         setUnreadCount((notifRes?.data || []).filter((n) => !n.read).length);
         setOrganizations(orgRes?.data || []);
         setSavedIds(new Set((savedRes?.data || []).map((s) => s.id)));
       })
       .catch(() => {
-        if (active) setIsAdmin(false);
+        if (active) {
+          setMe(null);
+          setIsAdmin(false);
+        }
       });
     return () => {
       active = false;
     };
   }, [token]);
 
-  // Fetch marketplace results
+  // Fetch marketplace results (seamless append for page > 1)
+  const feedKey = useMemo(
+    () => JSON.stringify({ tab, submitted, filters, personFilters, availableNow, area }),
+    [tab, submitted, filters, personFilters, availableNow, area]
+  );
+
   useEffect(() => {
     if (!areaInitialized) return;
     if (!area) {
       setItems([]);
       setPagination(null);
       setLoading(false);
+      setLoadingMore(false);
       return;
     }
+
+    const isFreshFeed = page === 1 || lastFeedKeyRef.current !== feedKey;
+    if (isFreshFeed) {
+      lastFeedKeyRef.current = feedKey;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
+
     let active = true;
-    setLoading(true);
+    fetchingPageRef.current = page;
+    if (isFreshFeed) {
+      setLoading(true);
+      setLoadingMore(false);
+    } else {
+      setLoadingMore(true);
+    }
     setError(false);
 
+    const trimmedQ = submitted.trim();
+    const isCodeSearch = /^KS[A-Z0-9]{4,12}$/i.test(trimmedQ);
     const params = new URLSearchParams(
-      Number.isFinite(area.lat) && Number.isFinite(area.lng)
+      isCodeSearch
+        ? { q: trimmedQ.toUpperCase() }
+        : Number.isFinite(area.lat) && Number.isFinite(area.lng)
         ? { q: submitted, lat: String(area.lat), lng: String(area.lng), radiusKm: String(area.radiusKm || 10) }
         : { q: submitted, city: area.city, locality: area.locality }
     );
     params.set('page', String(page));
+    params.set('limit', '24');
     if (tab === 'people' && availableNow) params.set('availableNow', 'true');
     const activeFilters = tab === 'work' ? filters : personFilters;
     for (const [key, value] of Object.entries(activeFilters)) {
@@ -265,18 +325,62 @@ export default function Home() {
         return r.json();
       })
       .then((d) => {
-        if (active) {
-          setItems(d.data || []);
-          setPagination(d.pagination || null);
+        if (!active) return;
+        const incoming = d.data || [];
+        if (isFreshFeed) {
+          setItems(incoming);
+        } else {
+          setItems((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            const next = [...prev];
+            for (const row of incoming) {
+              if (!seen.has(row.id)) {
+                seen.add(row.id);
+                next.push(row);
+              }
+            }
+            return next;
+          });
         }
+        setPagination(d.pagination || null);
       })
-      .catch(() => active && setError(true))
-      .finally(() => active && setLoading(false));
+      .catch(() => {
+        if (active && isFreshFeed) setError(true);
+      })
+      .finally(() => {
+        if (active) {
+          fetchingPageRef.current = 0;
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      });
 
     return () => {
       active = false;
     };
-  }, [areaInitialized, tab, submitted, page, filters, personFilters, availableNow, area]);
+  }, [areaInitialized, feedKey, page]);
+
+  // Proactive background prefetch on scroll (loads next batch ~900px before user hits bottom)
+  const hasMore = Boolean(pagination && page < pagination.totalPages);
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || loading || loadingMore || error || !hasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          const nextPage = page + 1;
+          if (fetchingPageRef.current !== nextPage) {
+            fetchingPageRef.current = nextPage;
+            setPage(nextPage);
+          }
+        }
+      },
+      { rootMargin: '900px 0px', threshold: 0 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loading, loadingMore, error, hasMore, page, items.length]);
 
   // Area drawer native <dialog> management
   useEffect(() => {
@@ -554,7 +658,7 @@ export default function Home() {
       setDetailItem(null);
       pushToast('Account blocked. Manage blocks in Profile.');
     } catch (e) {
-      pushToast(e.message, 'error');
+      pushToast(friendlyError(e), 'error');
     }
   }
 
@@ -578,21 +682,23 @@ export default function Home() {
       });
       pushToast(alreadySaved ? 'Removed from saved skills.' : 'Skill saved to your profile.');
     } catch (e) {
-      pushToast(e.message, 'error');
+      pushToast(friendlyError(e), 'error');
     }
   }
 
+  const isItemUnavailable = (item) =>
+    item?.availability_status === 'unavailable' || item?.availability_status === 'outside_schedule';
+
   const open = (kind) => {
-    setForm(
-      ['listing', 'post'].includes(kind) && Number.isFinite(area?.lat) && Number.isFinite(area?.lng)
-        ? { useMapPin: true, city: area.city || '', locality: area.locality || '' }
-        : {}
-    );
     setFormError('');
     setModal(kind);
   };
 
-  const requireAuth = (kind) => {
+  const requireAuth = (kind, targetItem = null) => {
+    if (['booking', 'booking-work', 'apply', 'contact'].includes(kind) && isItemUnavailable(targetItem)) {
+      pushToast('This customer or job is currently unavailable.', 'error');
+      return;
+    }
     if (token) open(kind);
     else {
       setPendingAction(kind);
@@ -600,69 +706,37 @@ export default function Home() {
     }
   };
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submitModalPayload(payload) {
     setFormError('');
     setSubmitting(true);
 
     let path = modal;
-    let body = { ...form };
-    if (modal === 'listing') {
-      path = 'listings';
-      body.rate = Number(body.rate);
-      body.serviceAreas = (body.serviceAreas || '')
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean);
-    }
-    if (['listing', 'post'].includes(modal)) {
-      if (body.useMapPin && Number.isFinite(area?.lat) && Number.isFinite(area?.lng)) {
-        body.location = { lat: area.lat, lng: area.lng };
-      }
-      delete body.useMapPin;
-    }
-    if (modal === 'post') {
-      path = 'work-posts';
-      body.budget = Number(body.budget);
-      body.headcount = Number(body.headcount || 1);
-      if (!body.organizationId) delete body.organizationId;
-    }
+    let body = { ...payload };
+    if (modal === 'listing') path = 'listings';
+    if (modal === 'post') path = 'work-posts';
     if (modal === 'report') {
       path = 'reports';
       body = {
         targetType: tab === 'people' ? 'listing' : 'work_post',
         targetId: selected.id,
-        reason: body.reason,
+        reason: payload.reason,
       };
     }
     if (modal === 'contact') {
       path = 'contact-requests';
-      body = { listingId: selected.id, message: body.message };
+      body = { listingId: selected.id, message: payload.message };
     }
     if (modal === 'apply') {
       path = `work-posts/${selected.id}/applications`;
-      body = { message: body.message };
+      body = { message: payload.message };
     }
     if (modal === 'booking') {
       path = 'bookings';
-      body = {
-        listingId: selected.id,
-        startAt: new Date(body.startAt).toISOString(),
-        endAt: new Date(body.endAt).toISOString(),
-        description: body.description,
-        location: body.location,
-        allowNegotiation: body.allowNegotiation !== false,
-      };
+      body = { listingId: selected.id, ...payload };
     }
     if (modal === 'booking-work') {
       path = `work-posts/${selected.id}/booking-requests`;
-      body = {
-        startAt: new Date(body.startAt).toISOString(),
-        endAt: new Date(body.endAt).toISOString(),
-        description: body.description,
-        location: body.location,
-        allowNegotiation: body.allowNegotiation !== false,
-      };
+      body = { ...payload };
     }
 
     try {
@@ -680,23 +754,31 @@ export default function Home() {
       if (modal === 'auth/login') {
         saveSession(data);
         setToken(data.accessToken);
-        setForm(
-          ['listing', 'post'].includes(pendingAction) && Number.isFinite(area?.lat) && Number.isFinite(area?.lng)
-            ? { useMapPin: true, city: area.city || '', locality: area.locality || '' }
-            : {}
-        );
         const nextAction = pendingAction;
+        const nextRoute = pendingRoute;
         setPendingAction('');
+        setPendingRoute('');
         setModal(nextAction || '');
         pushToast('Welcome back! You are signed in.');
+        if (!nextAction && nextRoute) {
+          router.push(nextRoute);
+        }
       } else if (modal === 'auth/register') {
         setModal('auth/login');
-        pushToast('Account created! Please sign in.');
+        pushToast(`Account created! Your Member Code is ${data.user_code || ''}. Please sign in.`);
       } else {
+        if (['booking', 'booking-work'].includes(modal) && payload.saveToProfile && token) {
+          apiFetch(`${base}/me`, { headers: { Authorization: `Bearer ${token}` } })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((u) => {
+              if (u) setMe(u);
+            })
+            .catch(() => {});
+        }
         setModal('');
         setDetailItem(null);
         const msg = ['booking', 'booking-work'].includes(modal)
-          ? `Booking request sent. ${
+          ? `Booking request sent (ID: ${data.requester_code || me?.user_code || 'Verified'}). ${
               data.smsStatus === 'queued'
                 ? 'An SMS was queued for the recipient.'
                 : 'Track updates in My activity.'
@@ -713,29 +795,11 @@ export default function Home() {
         }
       }
     } catch (err) {
-      setFormError(err.message);
+      setFormError(friendlyError(err));
     } finally {
       setSubmitting(false);
     }
   }
-
-  const field = (name, label, placeholder, type = 'text', required = true, autoComplete) => {
-    const inputId = `${uid}-${modal}-${name}`;
-    return (
-      <label htmlFor={inputId}>
-        <span>{label}</span>
-        <input
-          id={inputId}
-          placeholder={placeholder}
-          type={type}
-          required={required}
-          autoComplete={autoComplete}
-          value={form[name] || ''}
-          onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-        />
-      </label>
-    );
-  };
 
   const areaLabel = area
     ? Number.isFinite(area.lat)
@@ -781,6 +845,8 @@ export default function Home() {
               type="button"
               className="location-pill"
               onClick={() => setAreaOpen(true)}
+              data-tip="Change city, map pin & search radius"
+              data-tip-pos="bottom"
               aria-label={`Change search area, currently ${areaLabel}`}
             >
               <MapPin size={15} aria-hidden="true" />
@@ -792,40 +858,33 @@ export default function Home() {
 
           <nav className="header-actions" aria-label="Primary">
             {isAdmin && (
-              <button type="button" className="text-btn" onClick={() => setModeration(true)}>
+              <button
+                type="button"
+                className="text-btn"
+                data-tip="Review safety reports"
+                data-tip-pos="bottom"
+                onClick={() => setModeration(true)}
+              >
                 <ShieldAlert size={15} aria-hidden="true" />
                 Reports
               </button>
             )}
-            {token && (
-              <>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/activity')}>
-                  <Activity size={15} aria-hidden="true" />
-                  Activity
-                  {unreadCount > 0 && (
-                    <span className="nav-badge" aria-label={`${unreadCount} unread notifications`}>
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/posts')}>
-                  <ClipboardList size={15} aria-hidden="true" />
-                  My posts
-                </button>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/business')}>
-                  <Building2 size={15} aria-hidden="true" />
-                  Business
-                </button>
-                <button type="button" className="text-btn" onClick={() => router.push('/dashboard/profile')}>
-                  <UserRound size={15} aria-hidden="true" />
-                  Profile
-                </button>
-              </>
-            )}
-            <button type="button" className="text-btn" onClick={() => (token ? logout() : open('auth/login'))}>
+            <button
+              type="button"
+              className="text-btn"
+              data-tip={token ? 'Sign out of your account' : 'Sign in to post, apply or book'}
+              data-tip-pos="bottom"
+              onClick={() => (token ? logout() : open('auth/login'))}
+            >
               {token ? 'Sign out' : 'Log in'}
             </button>
-            <button type="button" className="button dark small" onClick={() => open(token ? 'listing' : 'auth/register')}>
+            <button
+              type="button"
+              className="button dark small"
+              data-tip={token ? 'Publish a new skill listing' : 'Create a free KaamSang account'}
+              data-tip-pos="bottom-left"
+              onClick={() => open(token ? 'listing' : 'auth/register')}
+            >
               {token ? 'Add skill' : 'Get started'}
               <ArrowUpRight size={15} aria-hidden="true" />
             </button>
@@ -835,6 +894,8 @@ export default function Home() {
             type="button"
             className="menu-toggle"
             aria-label="Open navigation menu"
+            data-tip="Open menu"
+            data-tip-pos="left"
             aria-expanded={menuOpen}
             aria-controls="mobile-drawer"
             onClick={openMobileDrawer}
@@ -1052,6 +1113,7 @@ export default function Home() {
                     <button
                       key={km}
                       type="button"
+                      data-tip={`Search within ${km} km`}
                       className={(area.radiusKm || 10) === km ? 'is-active' : ''}
                       onClick={() => changeRadiusQuick(km)}
                     >
@@ -1090,8 +1152,8 @@ export default function Home() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   tab === 'people'
-                    ? 'Search plumber, electrician, tutor, driver...'
-                    : 'Search jobs, skills, companies or areas...'
+                    ? 'Search skill, name, or member code (e.g. KS9880668)...'
+                    : 'Search jobs, name, member code (KS...), or areas...'
                 }
                 maxLength={100}
                 aria-label={tab === 'people' ? 'Search people' : 'Search jobs'}
@@ -1101,6 +1163,7 @@ export default function Home() {
                   type="button"
                   className="search-clear"
                   aria-label="Clear search text"
+                  data-tip="Clear search"
                   onClick={() => {
                     setQuery('');
                     setSubmitted('');
@@ -1353,7 +1416,13 @@ export default function Home() {
 
             <div className="results-controls">
               <span className="result-label">
-                {loading ? 'SEARCHING' : `${pagination ? pagination.total : sortedItems.length} RESULTS`}
+                {loading
+                  ? 'SEARCHING'
+                  : pagination
+                  ? hasMore
+                    ? `${sortedItems.length} OF ${pagination.total} RESULTS`
+                    : `${pagination.total} RESULTS`
+                  : `${sortedItems.length} RESULTS`}
               </span>
 
               <div className="sort-control">
@@ -1374,6 +1443,7 @@ export default function Home() {
                   type="button"
                   className={viewMode === 'grid' ? 'is-active' : ''}
                   aria-label="Grid view"
+                  data-tip="Grid view"
                   aria-pressed={viewMode === 'grid'}
                   onClick={() => setViewMode('grid')}
                 >
@@ -1383,6 +1453,8 @@ export default function Home() {
                   type="button"
                   className={viewMode === 'list' ? 'is-active' : ''}
                   aria-label="Compact list view"
+                  data-tip="Compact list view"
+                  data-tip-pos="left"
                   aria-pressed={viewMode === 'list'}
                   onClick={() => setViewMode('list')}
                 >
@@ -1453,33 +1525,53 @@ export default function Home() {
             </div>
           ) : (
             <div className={`cards ${viewMode === 'list' ? 'cards-list' : ''}`}>
-              {sortedItems.map((item) => {
+              {sortedItems.map((item, index) => {
                 const isSaved = savedIds.has(item.id);
+                const isUnavailable = isItemUnavailable(item);
+                const locStr = `${item.locality || ''} ${item.city || ''}`;
+                const showPin = item.pincode && !locStr.includes(item.pincode);
+                const locLabel = [item.locality, item.city, showPin ? item.pincode : '']
+                  .filter(Boolean)
+                  .join(', ');
+                const amount = Number(item.rate ?? item.budget ?? 0);
+                const formattedAmount = Number.isFinite(amount)
+                  ? amount.toLocaleString('en-IN')
+                  : String(item.rate ?? item.budget ?? '');
                 return (
                   <article
-                    className={`card marketplace-card ${
-                      tab === 'people' && item.availability_status === 'outside_schedule' ? 'worker-outside' : ''
+                    className={`card marketplace-card ${index >= 6 ? 'deferred-card' : ''} ${
+                      isUnavailable ? 'worker-outside' : ''
                     }`}
+                    style={{ '--card-i': index % 8 }}
                     key={item.id}
                   >
                     <div className="card-head">
                       <div className="card-identity">
                         <div className="avatar" aria-hidden="true">
-                          {(item.provider_name || item.hirer_name || '?').charAt(0).toUpperCase()}
+                          {item.provider_avatar || item.hirer_avatar ? (
+                            <img src={item.provider_avatar || item.hirer_avatar} alt="" />
+                          ) : (
+                            (item.provider_name || item.hirer_name || '?').charAt(0).toUpperCase()
+                          )}
                         </div>
                         <div className="identity-name">
                           <strong>{item.provider_name || item.hirer_name}</strong>
-                          <span>{tab === 'work' ? 'Hiring' : 'Skill provider'}</span>
-                          {tab === 'people' && (
-                            <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
-                              <i aria-hidden="true" />
-                              {item.availability_status === 'available_now'
-                                ? 'Available now'
-                                : item.availability_status === 'outside_schedule'
-                                ? 'Outside hours'
-                                : 'Schedule open'}
-                            </span>
-                          )}
+                          <span>
+                            {tab === 'work' ? 'Hiring' : 'Skill provider'}
+                            {(item.provider_code || item.hirer_code)
+                              ? ` · ${item.provider_code || item.hirer_code}`
+                              : ''}
+                          </span>
+                          <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
+                            <i aria-hidden="true" />
+                            {item.availability_status === 'available_now'
+                              ? 'Available now'
+                              : item.availability_status === 'unavailable'
+                              ? 'Unavailable'
+                              : item.availability_status === 'outside_schedule'
+                              ? 'Outside hours'
+                              : 'Schedule open'}
+                          </span>
                         </div>
                       </div>
                       <div className="card-tags">
@@ -1498,13 +1590,18 @@ export default function Home() {
                     <div className="job-badges">
                       <span>
                         <MapPin size={13} aria-hidden="true" />
-                        {item.locality ? `${item.locality}, ` : ''}
-                        {item.city}
+                        {locLabel}
                       </span>
                       <span>
                         <Clock size={13} aria-hidden="true" />
                         {item.rate_type || item.work_type}
                       </span>
+                      {tab === 'people' && Number.isFinite(item.provider_experience_years) && (
+                        <span>
+                          <Award size={13} aria-hidden="true" />
+                          {item.provider_experience_years} yrs exp
+                        </span>
+                      )}
                       {tab === 'work' && Number(item.headcount) > 1 && (
                         <span>
                           <Users size={13} aria-hidden="true" />
@@ -1516,11 +1613,15 @@ export default function Home() {
                     <div className="card-bottom">
                       <div>
                         <small>{tab === 'work' ? 'BUDGET' : 'STARTING AT'}</small>
-                        <strong>₹{item.rate ?? item.budget}</strong>
+                        <strong>₹{formattedAmount}</strong>
                         <small> / {item.rate_type || item.work_type}</small>
                       </div>
-                      {item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (
-                        <a className="card-call-pill" href={`tel:${item.contact_phone}`}>
+                      {!isUnavailable && item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (
+                        <a
+                          className="card-call-pill"
+                          data-tip="Call directly with your phone app"
+                          href={`tel:${item.contact_phone}`}
+                        >
                           <Phone size={13} aria-hidden="true" />
                           Call
                         </a>
@@ -1533,21 +1634,33 @@ export default function Home() {
                           <button
                             type="button"
                             className="card-primary"
+                            disabled={isUnavailable}
+                            data-tip={
+                              isUnavailable
+                                ? 'Currently unavailable — booking disabled'
+                                : 'Send a booking request with date & terms'
+                            }
                             onClick={() => {
                               setSelected(item);
-                              requireAuth('booking');
+                              requireAuth('booking', item);
                             }}
                           >
-                            Request booking
-                            <ArrowRight size={14} aria-hidden="true" />
+                            {isUnavailable ? 'Unavailable' : 'Request booking'}
+                            {!isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                           </button>
-                          <button type="button" onClick={() => openDetails(item)}>
+                          <button
+                            type="button"
+                            data-tip="View full description & reviews"
+                            onClick={() => openDetails(item)}
+                          >
                             Details
                           </button>
                           <button
                             type="button"
                             className={`icon-action ${isSaved ? 'is-saved' : ''}`}
                             aria-label={isSaved ? 'Remove from saved skills' : 'Save skill'}
+                            data-tip={isSaved ? 'Remove from saved skills' : 'Save skill for later'}
+                            data-tip-pos="left"
                             aria-pressed={isSaved}
                             onClick={() => toggleSaveListing(item)}
                           >
@@ -1559,59 +1672,78 @@ export default function Home() {
                           <button
                             type="button"
                             className="card-primary"
+                            disabled={isUnavailable}
+                            data-tip={
+                              isUnavailable
+                                ? 'Customer is currently unavailable — applying disabled'
+                                : 'Apply to this job opportunity'
+                            }
                             onClick={() => {
                               setSelected(item);
-                              requireAuth('apply');
+                              requireAuth('apply', item);
                             }}
                           >
-                            Apply now
-                            <ArrowRight size={14} aria-hidden="true" />
+                            {isUnavailable ? 'Unavailable' : 'Apply now'}
+                            {!isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                           </button>
-                          <button type="button" onClick={() => openDetails(item)}>
+                          <button
+                            type="button"
+                            data-tip="View full job details & reviews"
+                            onClick={() => openDetails(item)}
+                          >
                             Details
                           </button>
                         </>
                       )}
 
-                      <details className="card-more">
-                        <summary aria-label="More options">•••</summary>
-                        <div>
-                          {tab === 'people' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelected(item);
-                                requireAuth('contact');
-                              }}
-                            >
-                              Request contact
-                            </button>
-                          )}
-                          {tab === 'work' && item.work_type !== 'full-time' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelected(item);
-                                requireAuth('booking-work');
-                              }}
-                            >
-                              Request booking
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
+                      <CardMenu
+                        label="More actions"
+                        items={[
+                          ...(tab === 'people'
+                            ? [
+                                {
+                                  label: 'Request contact',
+                                  Icon: MessageSquare,
+                                  disabled: isUnavailable,
+                                  disabledReason: 'Unavailable right now',
+                                  onClick: () => {
+                                    setSelected(item);
+                                    requireAuth('contact', item);
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(tab === 'work' && item.work_type !== 'full-time'
+                            ? [
+                                {
+                                  label: 'Request booking',
+                                  Icon: CalendarPlus,
+                                  disabled: isUnavailable,
+                                  disabledReason: 'Customer is currently unavailable',
+                                  onClick: () => {
+                                    setSelected(item);
+                                    requireAuth('booking-work', item);
+                                  },
+                                },
+                              ]
+                            : []),
+                          {
+                            label: 'Report',
+                            Icon: Flag,
+                            tone: 'danger',
+                            onClick: () => {
                               setSelected(item);
                               requireAuth('report');
-                            }}
-                          >
-                            Report
-                          </button>
-                          <button type="button" onClick={() => blockUser(item)}>
-                            Block account
-                          </button>
-                        </div>
-                      </details>
+                            },
+                          },
+                          {
+                            label: 'Block account',
+                            Icon: Ban,
+                            tone: 'danger',
+                            onClick: () => blockUser(item),
+                          },
+                        ]}
+                      />
                     </div>
                   </article>
                 );
@@ -1619,16 +1751,24 @@ export default function Home() {
             </div>
           )}
 
-          {!loading && !error && pagination && pagination.totalPages > 1 && (
-            <div className="pagination">
-              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                Previous
-              </button>
-              <span>
-                Page {page} of {pagination.totalPages}
-              </span>
-              <button type="button" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
-                Next
+          <div ref={loadMoreRef} className="feed-sentinel" aria-hidden="true" />
+
+          {!loading && !error && loadingMore && (
+            <div className="feed-loading-more" role="status" aria-live="polite">
+              <span className="feed-spinner" aria-hidden="true" />
+              <span>Loading more near you…</span>
+            </div>
+          )}
+
+          {!loading && !error && !hasMore && sortedItems.length > 0 && pagination && pagination.total > 24 && (
+            <div className="feed-end">
+              <span>Showing all {pagination.total} results in this area</span>
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              >
+                <ArrowUp size={14} aria-hidden="true" /> Back to top
               </button>
             </div>
           )}
@@ -1681,32 +1821,44 @@ export default function Home() {
         <span>Made for every skill &amp; every opportunity.</span>
       </footer>
 
-      {/* Mobile bottom quick navigation bar */}
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-        <a href="#discover" className="is-active">
-          <Search size={18} aria-hidden="true" />
-          <span>Explore</span>
-        </a>
-        <button type="button" onClick={() => setAreaOpen(true)}>
-          <MapPin size={18} aria-hidden="true" />
-          <span>Area</span>
+      <GlassNav
+        active="explore"
+        unreadCount={unreadCount}
+        onNavigate={(item) => {
+          if (item.key !== 'explore' && !token) {
+            setPendingRoute(item.href);
+            open('auth/login');
+            return false;
+          }
+          return true;
+        }}
+      />
+
+      {/* Floating Back-to-Top button on long scroll */}
+      {showTopBtn && (
+        <button
+          type="button"
+          className="back-to-top"
+          aria-label="Scroll back to top"
+          data-tip="Back to top"
+          data-tip-pos="left"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          <ArrowUp size={18} aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => requireAuth(tab === 'people' ? 'listing' : 'post')}>
-          <Plus size={18} aria-hidden="true" />
-          <span>{tab === 'people' ? 'Add skill' : 'Post job'}</span>
-        </button>
-        <button type="button" onClick={() => (token ? router.push('/dashboard/activity') : open('auth/login'))}>
-          <Bell size={18} aria-hidden="true" />
-          <span>{token ? 'Activity' : 'Log in'}</span>
-          {unreadCount > 0 && <em className="bottom-badge">{unreadCount}</em>}
-        </button>
-      </nav>
+      )}
 
       {/* Non-blocking Toast */}
       {toast && (
         <div className={`ks-toast ${toast.tone}`} role="status" aria-live="polite">
           <span>{toast.text}</span>
-          <button type="button" aria-label="Dismiss message" onClick={() => setToast(null)}>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            data-tip="Dismiss"
+            data-tip-pos="left"
+            onClick={() => setToast(null)}
+          >
             <X size={14} aria-hidden="true" />
           </button>
         </div>
@@ -1733,6 +1885,8 @@ export default function Home() {
               type="button"
               className="area-drawer-close"
               aria-label="Close location panel"
+              data-tip="Close (Esc)"
+              data-tip-pos="left"
               onClick={() => closeDialogWithAnimation(areaDialogRef.current)}
             >
               <X size={19} aria-hidden="true" />
@@ -1748,14 +1902,16 @@ export default function Home() {
             </h1>
             <p id="area-description">Tap or drag the map pin, search a place, or choose a city to preview your radius.</p>
 
-            <LocationMap
-              value={areaDraft}
-              radiusKm={areaDraft.radiusKm || 10}
-              onChange={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
-              onLocate={(point) => {
-                setAreaDraft((current) => ({ ...current, ...point }));
-              }}
-            />
+            {areaOpen && (
+              <LocationMap
+                value={areaDraft}
+                radiusKm={areaDraft.radiusKm || 10}
+                onChange={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
+                onLocate={(point) => {
+                  setAreaDraft((current) => ({ ...current, ...point }));
+                }}
+              />
+            )}
 
             <form
               onSubmit={(e) => {
@@ -1802,13 +1958,23 @@ export default function Home() {
           <div className="detail-body">
             <div className="detail-person">
               <div className="avatar" aria-hidden="true">
-                {(detailItem.provider_name || detailItem.hirer_name || '?').charAt(0).toUpperCase()}
+                {detailItem.provider_avatar || detailItem.hirer_avatar ? (
+                  <img src={detailItem.provider_avatar || detailItem.hirer_avatar} alt="" />
+                ) : (
+                  (detailItem.provider_name || detailItem.hirer_name || '?').charAt(0).toUpperCase()
+                )}
               </div>
               <div>
-                <strong>{detailItem.provider_name || detailItem.hirer_name}</strong>
+                <strong>
+                  {detailItem.provider_name || detailItem.hirer_name}
+                  {(detailItem.provider_code || detailItem.hirer_code) && (
+                    <span className="detail-code-tag"> · {detailItem.provider_code || detailItem.hirer_code}</span>
+                  )}
+                </strong>
                 <span>
-                  {detailItem.locality ? `${detailItem.locality}, ` : ''}
-                  {detailItem.city}
+                  {[detailItem.address || detailItem.locality, detailItem.city, detailItem.state, detailItem.pincode, detailItem.country]
+                    .filter(Boolean)
+                    .join(', ')}
                 </span>
               </div>
               <div className="detail-price">
@@ -1818,6 +1984,29 @@ export default function Home() {
             </div>
 
             <p className="detail-desc">{detailItem.description}</p>
+
+            {(Number.isFinite(detailItem.provider_experience_years) ||
+              detailItem.experience_note ||
+              detailItem.provider_experiences?.length > 0) && (
+              <div className="detail-areas">
+                <strong>
+                  Work experience
+                  {Number.isFinite(detailItem.provider_experience_years)
+                    ? ` · ${detailItem.provider_experience_years} years`
+                    : ''}
+                </strong>
+                {detailItem.experience_note && <p className="field-hint">{detailItem.experience_note}</p>}
+                {Array.isArray(detailItem.provider_experiences) && detailItem.provider_experiences.length > 0 && (
+                  <div className="detail-area-chips">
+                    {detailItem.provider_experiences.slice(0, 4).map((exp) => (
+                      <span key={exp.id}>
+                        {exp.title} ({exp.years} yrs)
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {Array.isArray(detailItem.service_areas) && detailItem.service_areas.length > 0 && (
               <div className="detail-areas">
@@ -1830,28 +2019,36 @@ export default function Home() {
               </div>
             )}
 
+            {isItemUnavailable(detailItem) && (
+              <p className="detail-unavailable-note" role="status">
+                Currently unavailable — applying, booking, and direct contact actions are disabled.
+              </p>
+            )}
+
             <div className="detail-actions">
               {tab === 'people' ? (
                 <>
                   <button
                     type="button"
                     className="button dark small"
+                    disabled={isItemUnavailable(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
-                      requireAuth('booking');
+                      requireAuth('booking', detailItem);
                     }}
                   >
-                    Request booking
-                    <ArrowRight size={15} aria-hidden="true" />
+                    {isItemUnavailable(detailItem) ? 'Unavailable' : 'Request booking'}
+                    {!isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   <button
                     type="button"
                     className="button outline small"
+                    disabled={isItemUnavailable(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
-                      requireAuth('contact');
+                      requireAuth('contact', detailItem);
                     }}
                   >
                     <MessageSquare size={15} aria-hidden="true" />
@@ -1863,23 +2060,25 @@ export default function Home() {
                   <button
                     type="button"
                     className="button dark small"
+                    disabled={isItemUnavailable(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
-                      requireAuth('apply');
+                      requireAuth('apply', detailItem);
                     }}
                   >
-                    Apply now
-                    <ArrowRight size={15} aria-hidden="true" />
+                    {isItemUnavailable(detailItem) ? 'Unavailable' : 'Apply now'}
+                    {!isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   {detailItem.work_type !== 'full-time' && (
                     <button
                       type="button"
                       className="button outline small"
+                      disabled={isItemUnavailable(detailItem)}
                       onClick={() => {
                         setSelected(detailItem);
                         setDetailItem(null);
-                        requireAuth('booking-work');
+                        requireAuth('booking-work', detailItem);
                       }}
                     >
                       Request booking
@@ -1887,12 +2086,14 @@ export default function Home() {
                   )}
                 </>
               )}
-              {detailItem.contact_phone && /^\+[1-9]\d{7,14}$/.test(detailItem.contact_phone) && (
-                <a className="card-call" href={`tel:${detailItem.contact_phone}`}>
-                  <Phone size={15} aria-hidden="true" />
-                  {detailItem.contact_phone}
-                </a>
-              )}
+              {!isItemUnavailable(detailItem) &&
+                detailItem.contact_phone &&
+                /^\+[1-9]\d{7,14}$/.test(detailItem.contact_phone) && (
+                  <a className="card-call" href={`tel:${detailItem.contact_phone}`}>
+                    <Phone size={15} aria-hidden="true" />
+                    {detailItem.contact_phone}
+                  </a>
+                )}
             </div>
 
             <div className="detail-reviews">
@@ -1925,162 +2126,34 @@ export default function Home() {
         onClose={() => {
           setModal('');
           setPendingAction('');
+          setPendingRoute('');
           setFormError('');
         }}
         eyebrow="LET’S GET STARTED"
         title={modalTitle}
-        className={['booking', 'booking-work'].includes(modal) ? 'booking-dialog' : ''}
+        className={
+          ['booking', 'booking-work'].includes(modal)
+            ? 'booking-dialog'
+            : ['listing', 'post'].includes(modal)
+            ? 'wide-form-dialog'
+            : ''
+        }
         idPrefix="action-modal"
       >
-        <form className={['booking', 'booking-work'].includes(modal) ? 'booking-form' : undefined} onSubmit={submit}>
-          {modal === 'auth/register' && field('name', 'Full name', 'Your full name', 'text', true, 'name')}
-          {modal.startsWith('auth/') && (
-            <>
-              {field('email', 'Email address', 'you@example.com', 'email', true, 'email')}
-              {field(
-                'password',
-                'Password',
-                'At least 8 characters',
-                'password',
-                true,
-                modal === 'auth/login' ? 'current-password' : 'new-password'
-              )}
-            </>
-          )}
-
-          {modal === 'report' && field('reason', 'Reason for reporting', 'Tell us what looks wrong')}
-          {['contact', 'apply'].includes(modal) &&
-            field('message', 'Your message', 'Introduce yourself and share relevant details')}
-
-          {['booking', 'booking-work'].includes(modal) && (
-            <>
-              <label>
-                <span>Work description</span>
-                <textarea
-                  required
-                  maxLength={2000}
-                  placeholder="What work needs to be done?"
-                  value={form.description || ''}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
-              </label>
-              <label>
-                <span>Work location</span>
-                <input
-                  required
-                  maxLength={200}
-                  placeholder="City, area or Remote"
-                  value={form.location || ''}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
-                />
-              </label>
-              <DateTimeField
-                label="Start"
-                required
-                value={form.startAt || ''}
-                onChange={(value) => setForm({ ...form, startAt: value })}
-              />
-              <DateTimeField
-                label="End"
-                required
-                value={form.endAt || ''}
-                onChange={(value) => setForm({ ...form, endAt: value })}
-              />
-              <label className="booking-toggle">
-                <input
-                  type="checkbox"
-                  checked={form.allowNegotiation !== false}
-                  onChange={(e) => setForm({ ...form, allowNegotiation: e.target.checked })}
-                />
-                <span>Allow the other person to negotiate terms &amp; amount</span>
-              </label>
-            </>
-          )}
-
-          {['listing', 'post'].includes(modal) && (
-            <>
-              {field('title', modal === 'listing' ? 'Skill title' : 'Work title', modal === 'listing' ? 'e.g. Home Electrician' : 'e.g. Need plumber for kitchen sink')}
-              {field('category', 'Category', 'e.g. Electrical, Plumbing, Dairy')}
-              {field('city', 'City or district', 'e.g. Lucknow')}
-              {field('locality', 'Locality or village', 'e.g. Gomti Nagar')}
-              {Number.isFinite(area?.lat) && Number.isFinite(area?.lng) && (
-                <label className="booking-toggle">
-                  <input
-                    type="checkbox"
-                    checked={form.useMapPin === true}
-                    onChange={(e) => setForm({ ...form, useMapPin: e.target.checked })}
-                  />
-                  <span>Use my selected map pin ({areaLabel}) so nearby search finds this</span>
-                </label>
-              )}
-              {modal === 'listing' && (
-                <label className="area-form-label">
-                  <span>Other areas you serve (optional)</span>
-                  <input
-                    placeholder="e.g. Gomti Nagar, Aliganj"
-                    value={form.serviceAreas || ''}
-                    onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })}
-                  />
-                </label>
-              )}
-              {field('description', 'Description', 'Describe experience, tools, or requirements')}
-              {field(modal === 'listing' ? 'rate' : 'budget', modal === 'listing' ? 'Rate in ₹' : 'Budget in ₹', 'e.g. 500', 'number')}
-              <Select
-                showLabel
-                label={modal === 'listing' ? 'Rate type' : 'Work type'}
-                required
-                value={form[modal === 'listing' ? 'rateType' : 'workType'] || ''}
-                onChange={(value) => setForm({ ...form, [modal === 'listing' ? 'rateType' : 'workType']: value })}
-                options={[
-                  { value: '', label: `Choose ${modal === 'listing' ? 'rate' : 'work'} type`, disabled: true },
-                  ...(modal === 'listing'
-                    ? ['hour', 'day', 'project', 'month']
-                    : ['hourly', 'daily', 'project', 'part-time', 'full-time']
-                  ).map((x) => ({
-                    value: x,
-                    label: modal === 'listing' ? `Per ${x}` : x[0].toUpperCase() + x.slice(1),
-                  })),
-                ]}
-              />
-              {modal === 'post' && (
-                <>
-                  {field('headcount', 'People needed (default 1)', '1', 'number', false)}
-                  <label>
-                    <span>Posting as</span>
-                    <Select
-                      label="Posting as"
-                      value={form.organizationId || ''}
-                      onChange={(value) => setForm({ ...form, organizationId: value })}
-                      options={[
-                        { value: '', label: 'Individual' },
-                        ...organizations
-                          .filter((org) => org.role !== 'viewer')
-                          .map((org) => ({ value: org.id, label: org.name })),
-                      ]}
-                    />
-                  </label>
-                </>
-              )}
-            </>
-          )}
-
-          {formError && (
-            <p className="notice error" role="alert">
-              {formError}
-            </p>
-          )}
-
-          <button className="button dark" type="submit" disabled={submitting}>
-            {submitting
-              ? 'Please wait…'
-              : modal.startsWith('auth/')
-              ? 'Continue'
-              : ['contact', 'apply', 'booking', 'booking-work', 'report'].includes(modal)
-              ? 'Send request'
-              : 'Publish'}
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </form>
+        {modal && (
+          <ActionModalForm
+            key={modal}
+            modal={modal}
+            area={area}
+            areaLabel={areaLabel}
+            me={me}
+            token={token}
+            organizations={organizations}
+            submitting={submitting}
+            formError={formError}
+            onSubmitPayload={submitModalPayload}
+          />
+        )}
 
         {modal.startsWith('auth/') && (
           <button

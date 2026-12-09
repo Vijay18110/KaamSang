@@ -38,10 +38,42 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
   const prefersReducedMotion = () =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  function safeFocusMap(coords, zoom, animate = true) {
+    const instance = map.current;
+    if (!instance || !Number.isFinite(coords?.[0]) || !Number.isFinite(coords?.[1])) return;
+    instance.invalidateSize({ animate: false });
+    const size = instance.getSize();
+    if (!size || size.x <= 0 || size.y <= 0) return;
+
+    try {
+      if (animate && !prefersReducedMotion()) {
+        if (zoom) {
+          instance.flyTo(coords, zoom, { duration: 0.55 });
+        } else if (circle.current) {
+          const bounds = circle.current.getBounds();
+          if (bounds?.isValid()) {
+            instance.flyToBounds(bounds, { padding: [24, 24], maxZoom: 14, duration: 0.55 });
+            return;
+          }
+        }
+      }
+      if (circle.current && !zoom) {
+        const bounds = circle.current.getBounds();
+        if (bounds?.isValid()) {
+          instance.fitBounds(bounds, { padding: [24, 24], maxZoom: 14, animate: false });
+          return;
+        }
+      }
+      instance.setView(coords, zoom || 12, { animate: false });
+    } catch {
+      instance.setView(coords, zoom || 12, { animate: false });
+    }
+  }
+
   function placePin(coords, zoom, animate = true) {
     const L = leaflet.current;
     const instance = map.current;
-    if (!L || !instance) return;
+    if (!L || !instance || !Number.isFinite(coords?.[0]) || !Number.isFinite(coords?.[1])) return;
 
     if (marker.current) {
       marker.current.setLatLng(coords);
@@ -73,16 +105,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
       }).addTo(instance);
     }
 
-    if (animate && !prefersReducedMotion()) {
-      if (zoom) {
-        instance.flyTo(coords, zoom, { duration: 0.65 });
-      } else {
-        const bounds = circle.current.getBounds();
-        instance.flyToBounds(bounds, { padding: [24, 24], maxZoom: 14, duration: 0.65 });
-      }
-    } else if (zoom) {
-      instance.setView(coords, zoom, { animate: false });
-    }
+    safeFocusMap(coords, zoom, animate);
   }
 
   function handleCoordinatePick(rawLat, rawLng, { recenter = true, presetCity, presetLocality } = {}) {
@@ -125,6 +148,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
   useEffect(() => {
     alive.current = true;
     let cancelled = false;
+    let ro = null;
 
     import('leaflet')
       .then((module) => {
@@ -148,6 +172,13 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
         }).addTo(instance);
 
+        if (typeof ResizeObserver !== 'undefined' && element.current) {
+          ro = new ResizeObserver(() => {
+            instance.invalidateSize({ animate: false });
+          });
+          ro.observe(element.current);
+        }
+
         if (hasCoords) {
           placePin(initial, 12, false);
         }
@@ -156,8 +187,13 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           handleCoordinatePick(e.latlng.lat, e.latlng.lng, { recenter: false });
         });
 
-        setReady(true);
-        setTimeout(() => instance.invalidateSize(), 60);
+        setTimeout(() => {
+          if (!cancelled && map.current) {
+            instance.invalidateSize({ animate: false });
+            setReady(true);
+            if (hasCoords) safeFocusMap(initial, undefined, false);
+          }
+        }, 120);
       })
       .catch(() => {
         setError('Map could not load. Choose a quick city below or enter your area.');
@@ -167,6 +203,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
       cancelled = true;
       alive.current = false;
       request.current?.abort();
+      ro?.disconnect();
       map.current?.remove();
       map.current = null;
       marker.current = null;
@@ -182,9 +219,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
       if (circle.current) {
         circle.current.setLatLng(coords);
         circle.current.setRadius((Number(radiusKm) || 10) * 1000);
-        if (!prefersReducedMotion()) {
-          map.current.flyToBounds(circle.current.getBounds(), { padding: [24, 24], maxZoom: 14, duration: 0.45 });
-        }
+        safeFocusMap(coords, undefined, true);
       } else {
         placePin(coords, undefined, true);
       }
@@ -326,7 +361,13 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
   return (
     <div className="location-map-wrap">
       <div className="map-toolbar">
-        <button type="button" className="locate-button" onClick={locate} disabled={locating}>
+        <button
+          type="button"
+          className="locate-button"
+          data-tip="Detect your GPS location automatically"
+          onClick={locate}
+          disabled={locating}
+        >
           <LocateFixed size={16} aria-hidden="true" />
           <span>{locating ? 'Detecting GPS…' : 'Use current location'}</span>
         </button>
@@ -341,7 +382,12 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
         />
-        <button type="submit" disabled={searching || !searchText.trim()}>
+        <button
+          type="submit"
+          data-tip="Search this place on map"
+          data-tip-pos="left"
+          disabled={searching || !searchText.trim()}
+        >
           {searching ? '…' : 'Find'}
         </button>
       </form>
@@ -380,6 +426,8 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           <button
             type="button"
             aria-label="Zoom in"
+            data-tip="Zoom in"
+            data-tip-pos="left"
             onClick={() => map.current?.zoomIn()}
           >
             <Plus size={15} aria-hidden="true" />
@@ -387,6 +435,8 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           <button
             type="button"
             aria-label="Zoom out"
+            data-tip="Zoom out"
+            data-tip-pos="left"
             onClick={() => map.current?.zoomOut()}
           >
             <Minus size={15} aria-hidden="true" />
@@ -394,6 +444,8 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
           <button
             type="button"
             aria-label="Center on selected pin"
+            data-tip="Center map on selected pin"
+            data-tip-pos="left"
             onClick={recenter}
             disabled={!Number.isFinite(value?.lat)}
           >

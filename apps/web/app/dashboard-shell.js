@@ -1,177 +1,132 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Activity,
-  ArrowLeft,
-  ArrowUpRight,
-  BriefcaseBusiness,
-  Building2,
-  ClipboardList,
-  Compass,
-  Sparkles,
-  UserRound,
-} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { LogOut, MapPin } from 'lucide-react';
+import { clearSession } from './auth-client';
+import GlassNav from './glass-nav';
 
-const links = [
-  ['activity', 'My activity', Activity],
-  ['posts', 'My posts', ClipboardList],
-  ['business', 'Business', Building2],
-  ['profile', 'Profile', UserRound],
-];
+const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-export default function DashboardShell({ section, title, description, stats, chart, unreadCount = 0, children }) {
-  const max = Math.max(1, ...(chart?.items || []).map((item) => item.value));
+export default function DashboardShell({ section, title, description, stats, unreadCount = 0, children }) {
+  const router = useRouter();
+  const [area, setArea] = useState(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ks-area') || 'null');
+      if (saved && (saved.city || Number.isFinite(saved.lat))) {
+        setArea(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  async function signOut() {
+    try {
+      const token = localStorage.getItem('ks-token');
+      if (token) {
+        await fetch(`${base}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+      }
+    } finally {
+      clearSession();
+      router.push('/');
+    }
+  }
+
+  const areaLabel = area
+    ? [area.locality, area.city].filter(Boolean).join(', ') || 'Selected map pin'
+    : 'Choose your area';
 
   return (
-    <div className="workspace">
-      <aside className="workspace-sidebar">
-        <Link href="/" className="workspace-brand">
-          <span aria-hidden="true">✳</span>
-          <strong>
-            kaam<span>sang</span>
-          </strong>
-        </Link>
-        <div className="workspace-side-label">YOUR WORKSPACE</div>
-        <nav aria-label="Dashboard navigation">
-          {links.map(([key, label, Icon]) => (
-            <Link
-              key={key}
-              href={`/dashboard/${key}`}
-              className={section === key ? 'active' : ''}
-              aria-current={section === key ? 'page' : undefined}
-            >
-              <Icon size={18} aria-hidden="true" />
-              <span>{label}</span>
-              {key === 'activity' && unreadCount > 0 && (
-                <span className="nav-badge" aria-label={`${unreadCount} unread notifications`}>
-                  {unreadCount}
-                </span>
-              )}
-              {section === key && !(key === 'activity' && unreadCount > 0) && (
-                <span className="workspace-nav-dot" aria-hidden="true" />
-              )}
+    <div className="app-page-shell">
+      <header className="header top-bar">
+        <div className="header-inner">
+          <div className="header-left">
+            <Link className="brand" href="/">
+              <span className="brandmark" aria-hidden="true">✳</span>
+              <span>
+                kaam<span>sang</span>
+                <small>कामसंग</small>
+              </span>
             </Link>
-          ))}
-        </nav>
-        <div className="workspace-side-bottom">
-          <div className="workspace-side-note">
-            <Sparkles size={19} aria-hidden="true" />
-            <strong>Good work starts here.</strong>
-            <p>Track bookings, manage posts, and respond quickly.</p>
+
+            <Link
+              href="/#discover"
+              className="location-pill"
+              data-tip="Change city or search radius on Explore"
+              data-tip-pos="bottom"
+            >
+              <MapPin size={15} aria-hidden="true" />
+              <span>{areaLabel}</span>
+              {area && <em className="location-radius-tag">{area.radiusKm || 10} km</em>}
+            </Link>
           </div>
-          <Link href="/" className="workspace-back">
-            <ArrowLeft size={16} aria-hidden="true" /> Back to marketplace
-          </Link>
+
+          <div className="page-header-actions">
+            <button
+              type="button"
+              className="text-btn"
+              data-tip="Sign out of your account"
+              data-tip-pos="bottom-left"
+              onClick={signOut}
+            >
+              <LogOut size={15} aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         </div>
-      </aside>
+      </header>
 
-      <div className="workspace-main">
-        <header className="workspace-top">
-          <span>
-            YOUR KAAMSANG <span className="workspace-top-slash">/</span> {title.toUpperCase()}
-          </span>
-          <Link href="/">
-            Marketplace <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
-        </header>
-
-        <main className="workspace-content">
-          <div className="workspace-heading">
-            <div>
-              <div className="workspace-kicker">
-                <span aria-hidden="true" /> YOUR SPACE TO GROW
-              </div>
-              <h1>
-                {title}
-                <span>.</span>
-              </h1>
-              <p>{description}</p>
+      <main className="page-container">
+        <section className="page-hero-head">
+          <div className="intro-copy">
+            <div className="intro-kicker">
+              <span className="pulse" aria-hidden="true" />
+              KAAM BHI, KAAMGAR BHI
             </div>
-            <div className="workspace-heading-icon" aria-hidden="true">
-              <BriefcaseBusiness size={26} />
-            </div>
+            <h1>
+              {title}
+              <span>.</span>
+            </h1>
+            <p>{description}</p>
           </div>
 
-          {stats && (
-            <div className="workspace-overview">
-              <div className="workspace-stats">
-                {stats.map((s, i) => (
-                  <div className="workspace-stat" key={s.label}>
-                    <div className="workspace-stat-top">
-                      <span>{s.label}</span>
-                      <span className={`workspace-stat-icon tone-${i}`} aria-hidden="true">
-                        {['↗', '✳', '◉'][i % 3]}
-                      </span>
-                    </div>
-                    <strong>{s.value}</strong>
-                    <small>{s.note}</small>
-                  </div>
-                ))}
-              </div>
-              {chart && (
-                <section className="workspace-chart" aria-label={chart.title}>
-                  <div className="workspace-chart-head">
-                    <div>
-                      <span>AT A GLANCE</span>
-                      <h2>{chart.title}</h2>
-                    </div>
-                    <span className="workspace-live">LIVE DATA</span>
-                  </div>
-                  <div className="workspace-bars">
-                    {chart.items.map((item) => (
-                      <div className="workspace-bar" key={item.label}>
-                        <div>
-                          <span>{item.label}</span>
-                          <strong>{item.value}</strong>
-                        </div>
-                        <div className="workspace-track">
-                          <span style={{ width: `${(item.value / max) * 100}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+          {stats && stats.length > 0 && (
+            <div className="page-summary-pills" aria-label="Quick summary">
+              {stats.map((s) => (
+                <div className="summary-pill" key={s.label}>
+                  <strong>{s.value}</strong>
+                  <span>{s.label}</span>
+                </div>
+              ))}
             </div>
           )}
+        </section>
 
-          <section className="workspace-detail">
-            <div className="workspace-detail-header">
-              <div>
-                <span>THE DETAILS</span>
-                <h2>
-                  {section === 'posts'
-                    ? 'Manage your posts'
-                    : section === 'profile'
-                    ? 'Your account'
-                    : section === 'business'
-                    ? 'Your organizations'
-                    : 'Recent activity'}
-                </h2>
-              </div>
-              <span className="workspace-detail-mark" aria-hidden="true">
-                ✳
-              </span>
-            </div>
-            <div className="dialog workspace-dialog">{children}</div>
-          </section>
-        </main>
-      </div>
+        {section === 'profile' ? (
+          <section className="page-body-stack">{children}</section>
+        ) : (
+          <section className="page-card-body">{children}</section>
+        )}
+      </main>
 
-      {/* Mobile bottom navigation bar for smooth dashboard switching */}
-      <nav className="mobile-bottom-nav" aria-label="Dashboard quick navigation">
-        <Link href="/">
-          <Compass size={18} aria-hidden="true" />
-          <span>Explore</span>
+      <footer>
+        <Link className="brand" href="/">
+          <span className="brandmark" aria-hidden="true">✳</span>
+          <span>
+            kaam<span>sang</span>
+          </span>
         </Link>
-        {links.map(([key, label, Icon]) => (
-          <Link key={key} href={`/dashboard/${key}`} className={section === key ? 'is-active' : ''}>
-            <Icon size={18} aria-hidden="true" />
-            <span>{label.replace('My ', '')}</span>
-            {key === 'activity' && unreadCount > 0 && <em className="bottom-badge">{unreadCount}</em>}
-          </Link>
-        ))}
-      </nav>
+        <p>Kaam Bhi, Kaamgar Bhi.</p>
+        <span>Made for every skill &amp; every opportunity.</span>
+      </footer>
+
+      <GlassNav active={section} unreadCount={unreadCount} />
     </div>
   );
 }

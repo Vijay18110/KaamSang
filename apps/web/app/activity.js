@@ -1,11 +1,11 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useMemo, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 import DateTimeField from './date-time-field';
 import ModalDialog from './ui-dialog';
-import { Bell, CalendarCheck, CheckCheck, Clock, History, MessageSquare, Send, Star, Users } from 'lucide-react';
+import { Bell, CalendarCheck, CheckCheck, Clock, History, MessageSquare, Search, Send, Star, Users } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -24,6 +24,7 @@ export default function Activity({ token }) {
   const [history, setHistory] = useState(null);
   const [cancellation, setCancellation] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   async function call(path, method = 'GET', body) {
     const r = await apiFetch(base + path, {
@@ -47,7 +48,7 @@ export default function Activity({ token }) {
       setNotifications(n.data || []);
       setError('');
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
@@ -60,7 +61,7 @@ export default function Activity({ token }) {
       await call(path, 'POST', body);
       await refresh();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
@@ -71,7 +72,7 @@ export default function Activity({ token }) {
       await Promise.all(unread.map((n) => call(`/notifications/${n.id}/read`, 'POST', {})));
       await refresh();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
@@ -178,6 +179,34 @@ export default function Activity({ token }) {
   }
 
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const qNorm = searchQuery.trim().toLowerCase();
+  const matchesTerm = (...fields) =>
+    !qNorm || fields.some((val) => String(val || '').toLowerCase().includes(qNorm));
+  const filteredNotifications = useMemo(
+    () => notifications.filter((n) => matchesTerm(n.type, n.sms_status, n.reference_id)),
+    [notifications, qNorm]
+  );
+  const filteredBookings = useMemo(
+    () =>
+      (data?.bookings || []).filter((x) =>
+        matchesTerm(x.description, x.location, x.status, x.requester_code, x.counterparty_name, x.counterparty_code, x.contact_phone)
+      ),
+    [data, qNorm]
+  );
+  const filteredApplications = useMemo(
+    () =>
+      (data?.applications || []).filter((x) =>
+        matchesTerm(x.title, x.message, x.status, x.counterparty_name, x.counterparty_code)
+      ),
+    [data, qNorm]
+  );
+  const filteredContacts = useMemo(
+    () =>
+      (data?.contacts || []).filter((x) =>
+        matchesTerm(x.message, x.status, x.counterparty_name, x.counterparty_code)
+      ),
+    [data, qNorm]
+  );
 
   const showSection = (name) => activeTab === 'all' || activeTab === name;
 
@@ -228,6 +257,17 @@ export default function Activity({ token }) {
         </p>
       )}
 
+      <div className="dashboard-search-bar">
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search bookings, applications, contacts by name or KS code (e.g. KS9880668)..."
+          aria-label="Search activity by name, member code, or keyword"
+        />
+      </div>
+
       <div className="segmented-tabs" role="tablist" aria-label="Filter activity sections">
         {[
           ['all', 'All', null],
@@ -266,10 +306,10 @@ export default function Activity({ token }) {
                   </button>
                 )}
               </div>
-              {notifications.length === 0 ? (
-                <p className="activity-empty">No notifications yet.</p>
+              {filteredNotifications.length === 0 ? (
+                <p className="activity-empty">{qNorm ? 'No matching notifications.' : 'No notifications yet.'}</p>
               ) : (
-                notifications.map((n) => (
+                filteredNotifications.map((n) => (
                   <div className={`activity-row ${!n.read ? 'is-unread' : ''}`} key={n.id}>
                     <div>
                       <p className="row-title">{n.type.replaceAll('_', ' ')}</p>
@@ -300,17 +340,30 @@ export default function Activity({ token }) {
               <h3>
                 <CalendarCheck size={16} aria-hidden="true" /> Bookings
               </h3>
-              {data.bookings.length === 0 ? (
-                <p className="activity-empty">No bookings yet.</p>
+              {filteredBookings.length === 0 ? (
+                <p className="activity-empty">{qNorm ? 'No matching bookings.' : 'No bookings yet.'}</p>
               ) : (
-                data.bookings.map((x) => (
+                filteredBookings.map((x) => (
                   <div className="activity-row" key={x.id}>
                     <div className="row-main">
                       <p className="row-title">
                         {new Date(x.start_at).toLocaleString()} – {new Date(x.end_at).toLocaleString()}
                       </p>
+                      {(x.counterparty_name || x.counterparty_code) && (
+                        <small>
+                          With: <strong>{x.counterparty_name || 'Member'}</strong>
+                          {x.counterparty_code ? ` (${x.counterparty_code})` : ''}
+                        </small>
+                      )}
                       {x.description && <small>Work: {x.description}</small>}
                       {x.location && <small>Location: {x.location}</small>}
+                      {(x.contact_phone || x.requester_code) && (
+                        <small>
+                          {[x.requester_code ? `Member ID: ${x.requester_code}` : '', x.contact_phone ? `Mobile: ${x.contact_phone}` : '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </small>
+                      )}
                       <small className="row-meta-line">
                         <span className={`status-pill status-${x.status}`}>{x.status.replaceAll('_', ' ')}</span>
                         {x.post_id && <span> · Work assignment</span>}
@@ -326,10 +379,10 @@ export default function Activity({ token }) {
                       )}
                     </div>
                     <div className="row-actions">
-                      <button type="button" onClick={() => openHistory(x.id)}>
+                      <button type="button" data-tip="View status timeline" onClick={() => openHistory(x.id)}>
                         <History size={13} aria-hidden="true" /> History
                       </button>
-                      <button type="button" onClick={() => openThread(x.id)}>
+                      <button type="button" data-tip="Open booking messages" onClick={() => openThread(x.id)}>
                         <MessageSquare size={13} aria-hidden="true" /> Chat
                       </button>
                       {x.allow_negotiation !== false &&
@@ -435,15 +488,21 @@ export default function Activity({ token }) {
               <h3>
                 <Users size={16} aria-hidden="true" /> Applications
               </h3>
-              {data.applications.length === 0 ? (
-                <p className="activity-empty">No applications yet.</p>
+              {filteredApplications.length === 0 ? (
+                <p className="activity-empty">{qNorm ? 'No matching applications.' : 'No applications yet.'}</p>
               ) : (
-                data.applications.map((x) => (
+                filteredApplications.map((x) => (
                   <div className="activity-row" key={x.id}>
                     <div className="row-main">
                       <p className="row-title">
                         {x.title}: {x.message}
                       </p>
+                      {(x.counterparty_name || x.counterparty_code) && (
+                        <small>
+                          Member: <strong>{x.counterparty_name || 'Account'}</strong>
+                          {x.counterparty_code ? ` (${x.counterparty_code})` : ''}
+                        </small>
+                      )}
                       <small>
                         <span className={`status-pill status-${x.status}`}>{x.status}</span>
                       </small>
@@ -527,13 +586,19 @@ export default function Activity({ token }) {
               <h3>
                 <MessageSquare size={16} aria-hidden="true" /> Contact requests
               </h3>
-              {data.contacts.length === 0 ? (
-                <p className="activity-empty">No contact requests yet.</p>
+              {filteredContacts.length === 0 ? (
+                <p className="activity-empty">{qNorm ? 'No matching contact requests.' : 'No contact requests yet.'}</p>
               ) : (
-                data.contacts.map((x) => (
+                filteredContacts.map((x) => (
                   <div className="activity-row" key={x.id}>
                     <div className="row-main">
                       <p className="row-title">{x.message}</p>
+                      {(x.counterparty_name || x.counterparty_code) && (
+                        <small>
+                          Member: <strong>{x.counterparty_name || 'Account'}</strong>
+                          {x.counterparty_code ? ` (${x.counterparty_code})` : ''}
+                        </small>
+                      )}
                       <small>
                         <span className={`status-pill status-${x.status}`}>{x.status}</span>
                       </small>

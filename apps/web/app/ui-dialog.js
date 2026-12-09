@@ -130,21 +130,27 @@ export default function ModalDialog({
       className={`ks-modal ${className}`.trim()}
     >
       <div className="ks-modal-inner">
-        <button
-          type="button"
-          className="ks-modal-close"
-          aria-label="Close dialog"
-          onClick={requestClose}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-        {eyebrow && <div className="eyebrow muted">{eyebrow}</div>}
-        {title && (
-          <h1 id={titleId} className="ks-modal-title">
-            {title}
-          </h1>
-        )}
-        {open ? children : null}
+        <div className="ks-modal-hero">
+          <div className="ks-modal-hero-copy">
+            {eyebrow && <div className="ks-modal-eyebrow">{eyebrow}</div>}
+            {title && (
+              <h1 id={titleId} className="ks-modal-title">
+                {title}
+              </h1>
+            )}
+          </div>
+          <button
+            type="button"
+            className="ks-modal-close"
+            aria-label="Close dialog"
+            data-tip="Close (Esc)"
+            data-tip-pos="left"
+            onClick={requestClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="ks-modal-body">{open ? children : null}</div>
       </div>
     </dialog>
   );

@@ -8,6 +8,7 @@ export async function connectDb(uri = process.env.MONGODB_URI, dbName = process.
  try {
   await Promise.all([
    db.collection('users').createIndex({email:1},{unique:true}),
+   db.collection('users').createIndex({user_code:1},{unique:true,partialFilterExpression:{user_code:{$type:'string'}}}),
    db.collection('sessions').createIndex({token:1},{unique:true}),
    db.collection('sessions').createIndex({refresh_token:1},{unique:true,partialFilterExpression:{refresh_token:{$type:'string'}}}),
    db.collection('sessions').createIndex({expires_at:1},{expireAfterSeconds:0}),

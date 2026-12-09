@@ -1,10 +1,11 @@
 'use client';
-import { apiFetch } from './auth-client';
+import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 import ModalDialog from './ui-dialog';
-import { Building2, Edit3, Mail, Plus, Users } from 'lucide-react';
+import { searchMembers } from './form-kit';
+import { Building2, Edit3, Mail, Plus, Search, Users } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 const blank = { name: '', businessType: '', city: '', description: '' };
@@ -22,6 +23,28 @@ export default function Business({ token }) {
   const [members, setMembers] = useState([]);
   const [inviteId, setInviteId] = useState('');
   const [inviteRole, setInviteRole] = useState('manager');
+  const [memberHits, setMemberHits] = useState([]);
+
+  useEffect(() => {
+    const q = inviteId.trim();
+    if (!selected || q.length < 2 || /^[0-9a-f-]{24,}$/i.test(q)) {
+      setMemberHits([]);
+      return;
+    }
+    let active = true;
+    const t = setTimeout(async () => {
+      try {
+        const list = await searchMembers(token, q);
+        if (active) setMemberHits(list);
+      } catch {
+        if (active) setMemberHits([]);
+      }
+    }, 220);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [inviteId, selected, token]);
 
   async function call(path, method = 'GET', body) {
     const r = await apiFetch(base + path, {
@@ -280,7 +303,9 @@ export default function Business({ token }) {
               members.map((m) => (
                 <div className="activity-row" key={m.id}>
                   <div>
-                    <p className="row-title">{m.name}</p>
+                    <p className="row-title">
+                      {m.name} {m.user_code && <span className="code-inline-pill">{m.user_code}</span>}
+                    </p>
                     <small>
                       <span className="status-pill status-active">{m.role}</span> · {m.status}
                     </small>
@@ -306,15 +331,35 @@ export default function Business({ token }) {
             <form className="manage-form" onSubmit={invite}>
               <h2>Invite a team member</h2>
               <label>
-                <span>Account ID</span>
+                <span>Member Code, Name, or Account ID</span>
                 <input
                   required
                   maxLength={100}
-                  placeholder="Paste user's account ID from Profile"
+                  placeholder="Search by name or KS code (e.g. KS9880668)"
                   value={inviteId}
                   onChange={(e) => setInviteId(e.target.value)}
                 />
               </label>
+              {memberHits.length > 0 && (
+                <div className="member-suggest-list" role="listbox" aria-label="Matching members">
+                  {memberHits.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      className="member-suggest-btn"
+                      onClick={() => {
+                        setInviteId(u.user_code || u.id);
+                        setMemberHits([]);
+                      }}
+                    >
+                      <Search size={13} aria-hidden="true" />
+                      <strong>{u.name}</strong>
+                      {u.user_code && <span>{u.user_code}</span>}
+                      {u.city && <small>{u.city}</small>}
+                    </button>
+                  ))}
+                </div>
+              )}
               <Select
                 showLabel
                 label="Role"
