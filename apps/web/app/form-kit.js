@@ -164,3 +164,14 @@ export async function lookupMemberByCode(token, code) {
   if (!r.ok) throw new Error(data.error || 'Member code not found');
   return data;
 }
+
+export async function searchMembers(token, query) {
+  const q = String(query || '').trim();
+  if (q.length < 2) return [];
+  const r = await apiFetch(`${base}/users/search?q=${encodeURIComponent(q)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'Member search failed');
+  return data.data || [];
+}

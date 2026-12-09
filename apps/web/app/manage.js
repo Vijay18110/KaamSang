@@ -6,7 +6,7 @@ import Select from './select';
 import DashboardShell from './dashboard-shell';
 import ModalDialog from './ui-dialog';
 import { FORM_RULES, FormField } from './form-kit';
-import { BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle, Sparkles } from 'lucide-react';
+import { BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle, Search, Sparkles } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -19,6 +19,16 @@ export default function Manage({ token }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const qNorm = searchQuery.trim().toLowerCase();
+  const matchesQuery = (...fields) =>
+    !qNorm || fields.some((v) => String(v || '').toLowerCase().includes(qNorm));
+  const filteredListings = listings.filter((x) =>
+    matchesQuery(x.title, x.category, x.description, x.address, x.locality, x.city, x.pincode, x.status, x.rate_type)
+  );
+  const filteredPosts = posts.filter((x) =>
+    matchesQuery(x.title, x.category, x.description, x.address, x.locality, x.city, x.pincode, x.status, x.work_type)
+  );
 
   const {
     register,
@@ -154,11 +164,22 @@ export default function Manage({ token }) {
         </p>
       )}
 
+      <div className="dashboard-search-bar">
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search your skills & jobs by title, category, area, or pincode..."
+          aria-label="Search your posts"
+        />
+      </div>
+
       <div className="segmented-tabs" role="tablist" aria-label="Filter posts">
         {[
-          ['all', 'All', listings.length + posts.length],
-          ['skills', 'My skills', listings.length],
-          ['jobs', 'My jobs', posts.length],
+          ['all', 'All', filteredListings.length + filteredPosts.length],
+          ['skills', 'My skills', filteredListings.length],
+          ['jobs', 'My jobs', filteredPosts.length],
         ].map(([key, label, count]) => (
           <button
             key={key}
@@ -183,11 +204,11 @@ export default function Manage({ token }) {
               <h3>
                 <Sparkles size={16} aria-hidden="true" /> My skills
               </h3>
-              {listings.length === 0 ? (
-                <p className="activity-empty">You have not added a skill yet.</p>
+              {filteredListings.length === 0 ? (
+                <p className="activity-empty">{qNorm ? 'No matching skills.' : 'You have not added a skill yet.'}</p>
               ) : (
                 <div className="modern-mini-grid">
-                  {listings.map((x) => (
+                  {filteredListings.map((x) => (
                     <article className="mini-card" key={x.id}>
                       <div className="mini-card-head">
                         <span className="tag">{x.category}</span>
@@ -241,11 +262,11 @@ export default function Manage({ token }) {
               <h3>
                 <BriefcaseBusiness size={16} aria-hidden="true" /> My work posts
               </h3>
-              {posts.length === 0 ? (
-                <p className="activity-empty">You have not posted work yet.</p>
+              {filteredPosts.length === 0 ? (
+                <p className="activity-empty">{qNorm ? 'No matching work posts.' : 'You have not posted work yet.'}</p>
               ) : (
                 <div className="modern-mini-grid">
-                  {posts.map((x) => (
+                  {filteredPosts.map((x) => (
                     <article className="mini-card" key={x.id}>
                       <div className="mini-card-head">
                         <span className="tag">{x.category}</span>

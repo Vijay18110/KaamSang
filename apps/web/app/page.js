@@ -302,8 +302,12 @@ export default function Home() {
     }
     setError(false);
 
+    const trimmedQ = submitted.trim();
+    const isCodeSearch = /^KS[A-Z0-9]{4,12}$/i.test(trimmedQ);
     const params = new URLSearchParams(
-      Number.isFinite(area.lat) && Number.isFinite(area.lng)
+      isCodeSearch
+        ? { q: trimmedQ.toUpperCase() }
+        : Number.isFinite(area.lat) && Number.isFinite(area.lng)
         ? { q: submitted, lat: String(area.lat), lng: String(area.lng), radiusKm: String(area.radiusKm || 10) }
         : { q: submitted, city: area.city, locality: area.locality }
     );
@@ -1148,8 +1152,8 @@ export default function Home() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   tab === 'people'
-                    ? 'Search plumber, electrician, tutor, driver...'
-                    : 'Search jobs, skills, companies or areas...'
+                    ? 'Search skill, name, or member code (e.g. KS9880668)...'
+                    : 'Search jobs, name, member code (KS...), or areas...'
                 }
                 maxLength={100}
                 aria-label={tab === 'people' ? 'Search people' : 'Search jobs'}
@@ -1552,7 +1556,12 @@ export default function Home() {
                         </div>
                         <div className="identity-name">
                           <strong>{item.provider_name || item.hirer_name}</strong>
-                          <span>{tab === 'work' ? 'Hiring' : 'Skill provider'}</span>
+                          <span>
+                            {tab === 'work' ? 'Hiring' : 'Skill provider'}
+                            {(item.provider_code || item.hirer_code)
+                              ? ` · ${item.provider_code || item.hirer_code}`
+                              : ''}
+                          </span>
                           <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
                             <i aria-hidden="true" />
                             {item.availability_status === 'available_now'

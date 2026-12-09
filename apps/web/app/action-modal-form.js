@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import Select from './select';
 import DateTimeField from './date-time-field';
-import { FORM_RULES, FormField, cleanPhone, lookupMemberByCode } from './form-kit';
+import { FORM_RULES, FormField, cleanPhone, lookupMemberByCode, searchMembers } from './form-kit';
 import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Sparkles } from 'lucide-react';
 
 function buildDefaults(modal, area, me) {
@@ -96,12 +96,31 @@ export default function ActionModalForm({
   }, [modal, me?.id, me?.user_code, reset]);
 
   async function applyCodeLookup() {
-    const code = getValues('memberCode');
+    const raw = String(getValues('memberCode') || '').trim();
     setCodeError('');
     setCodeNotice('');
+    if (!raw) {
+      setCodeError('Enter a member code (e.g. KS9880668) or name');
+      return;
+    }
     setCodeLoading(true);
     try {
-      const data = await lookupMemberByCode(token, code);
+      let targetCode = raw.toUpperCase();
+      if (!/^KS[A-Z0-9]{5,12}$/.test(targetCode)) {
+        const matches = await searchMembers(token, raw);
+        if (!matches.length) throw new Error('No member found matching that name or code');
+        if (matches.length > 1) {
+          throw new Error(
+            `Multiple members found (${matches
+              .slice(0, 3)
+              .map((m) => `${m.name}: ${m.user_code}`)
+              .join(', ')}). Enter the exact KS code.`
+          );
+        }
+        targetCode = matches[0].user_code;
+        setValue('memberCode', targetCode, { shouldDirty: true });
+      }
+      const data = await lookupMemberByCode(token, targetCode);
       if (data.phone) setValue('contactPhone', data.phone, { shouldValidate: true, shouldDirty: true });
       if (data.address) setValue('address', data.address, { shouldValidate: true, shouldDirty: true });
       if (data.pincode) setValue('pincode', data.pincode, { shouldValidate: true, shouldDirty: true });
@@ -317,8 +336,8 @@ export default function ActionModalForm({
             <div className="identity-code-lookup">
               <input
                 type="text"
-                placeholder="Enter Member Code (e.g. KS1234567)"
-                aria-label="Member code for detail reuse"
+                placeholder="Enter Member Code (e.g. KS9880668) or Name"
+                aria-label="Member code or name for detail reuse"
                 {...register('memberCode')}
               />
               <button
@@ -327,7 +346,7 @@ export default function ActionModalForm({
                 disabled={codeLoading}
                 onClick={applyCodeLookup}
               >
-                {codeLoading ? 'Loading…' : 'Use code'}
+                {codeLoading ? 'Loading…' : 'Lookup'}
               </button>
             </div>
             {codeNotice && <small className="field-hint-ok">{codeNotice}</small>}
