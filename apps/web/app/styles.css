@@ -1469,13 +1469,32 @@ p {
   transition: transform 180ms ease-out;
 }
 
-.card-actions .card-primary:hover {
+.card-actions .card-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, #1f4837 0%, #2f6951 100%);
   box-shadow: 0 10px 20px rgb(22 54 41 / 0.22);
 }
 
-.card-actions .card-primary:hover svg {
+.card-actions .card-primary:hover:not(:disabled) svg {
   transform: translateX(4px);
+}
+
+.card-actions .card-primary:disabled {
+  background: #f6e7e7;
+  border-color: #ebc6c6;
+  color: #9e3d3d;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.detail-unavailable-note {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.7rem;
+  border: 1px solid #f3c8c8;
+  background: #fff4f4;
+  color: #9f2929;
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 .icon-action {
@@ -1590,10 +1609,15 @@ p {
   flex: none;
 }
 
-.card-more-item:hover,
-.card-more-item:focus-visible {
+.card-more-item:hover:not(:disabled),
+.card-more-item:focus-visible:not(:disabled) {
   background: var(--surface-tint);
   color: var(--brand);
+}
+
+.card-more-item:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 .card-more-item:hover svg,

@@ -682,12 +682,19 @@ export default function Home() {
     }
   }
 
+  const isItemUnavailable = (item) =>
+    item?.availability_status === 'unavailable' || item?.availability_status === 'outside_schedule';
+
   const open = (kind) => {
     setFormError('');
     setModal(kind);
   };
 
-  const requireAuth = (kind) => {
+  const requireAuth = (kind, targetItem = null) => {
+    if (['booking', 'booking-work', 'apply', 'contact'].includes(kind) && isItemUnavailable(targetItem)) {
+      pushToast('This customer or job is currently unavailable.', 'error');
+      return;
+    }
     if (token) open(kind);
     else {
       setPendingAction(kind);
@@ -1516,6 +1523,7 @@ export default function Home() {
             <div className={`cards ${viewMode === 'list' ? 'cards-list' : ''}`}>
               {sortedItems.map((item, index) => {
                 const isSaved = savedIds.has(item.id);
+                const isUnavailable = isItemUnavailable(item);
                 const locStr = `${item.locality || ''} ${item.city || ''}`;
                 const showPin = item.pincode && !locStr.includes(item.pincode);
                 const locLabel = [item.locality, item.city, showPin ? item.pincode : '']
@@ -1528,9 +1536,7 @@ export default function Home() {
                 return (
                   <article
                     className={`card marketplace-card ${index >= 6 ? 'deferred-card' : ''} ${
-                      item.availability_status === 'unavailable' || item.availability_status === 'outside_schedule'
-                        ? 'worker-outside'
-                        : ''
+                      isUnavailable ? 'worker-outside' : ''
                     }`}
                     style={{ '--card-i': index % 8 }}
                     key={item.id}
@@ -1601,7 +1607,7 @@ export default function Home() {
                         <strong>₹{formattedAmount}</strong>
                         <small> / {item.rate_type || item.work_type}</small>
                       </div>
-                      {item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (
+                      {!isUnavailable && item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (
                         <a
                           className="card-call-pill"
                           data-tip="Call directly with your phone app"
@@ -1619,14 +1625,19 @@ export default function Home() {
                           <button
                             type="button"
                             className="card-primary"
-                            data-tip="Send a booking request with date & terms"
+                            disabled={isUnavailable}
+                            data-tip={
+                              isUnavailable
+                                ? 'Currently unavailable — booking disabled'
+                                : 'Send a booking request with date & terms'
+                            }
                             onClick={() => {
                               setSelected(item);
-                              requireAuth('booking');
+                              requireAuth('booking', item);
                             }}
                           >
-                            Request booking
-                            <ArrowRight size={14} aria-hidden="true" />
+                            {isUnavailable ? 'Unavailable' : 'Request booking'}
+                            {!isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                           </button>
                           <button
                             type="button"
@@ -1652,14 +1663,19 @@ export default function Home() {
                           <button
                             type="button"
                             className="card-primary"
-                            data-tip="Apply to this job opportunity"
+                            disabled={isUnavailable}
+                            data-tip={
+                              isUnavailable
+                                ? 'Customer is currently unavailable — applying disabled'
+                                : 'Apply to this job opportunity'
+                            }
                             onClick={() => {
                               setSelected(item);
-                              requireAuth('apply');
+                              requireAuth('apply', item);
                             }}
                           >
-                            Apply now
-                            <ArrowRight size={14} aria-hidden="true" />
+                            {isUnavailable ? 'Unavailable' : 'Apply now'}
+                            {!isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                           </button>
                           <button
                             type="button"
@@ -1679,9 +1695,11 @@ export default function Home() {
                                 {
                                   label: 'Request contact',
                                   Icon: MessageSquare,
+                                  disabled: isUnavailable,
+                                  disabledReason: 'Unavailable right now',
                                   onClick: () => {
                                     setSelected(item);
-                                    requireAuth('contact');
+                                    requireAuth('contact', item);
                                   },
                                 },
                               ]
@@ -1691,9 +1709,11 @@ export default function Home() {
                                 {
                                   label: 'Request booking',
                                   Icon: CalendarPlus,
+                                  disabled: isUnavailable,
+                                  disabledReason: 'Customer is currently unavailable',
                                   onClick: () => {
                                     setSelected(item);
-                                    requireAuth('booking-work');
+                                    requireAuth('booking-work', item);
                                   },
                                 },
                               ]
@@ -1990,28 +2010,36 @@ export default function Home() {
               </div>
             )}
 
+            {isItemUnavailable(detailItem) && (
+              <p className="detail-unavailable-note" role="status">
+                Currently unavailable — applying, booking, and direct contact actions are disabled.
+              </p>
+            )}
+
             <div className="detail-actions">
               {tab === 'people' ? (
                 <>
                   <button
                     type="button"
                     className="button dark small"
+                    disabled={isItemUnavailable(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
-                      requireAuth('booking');
+                      requireAuth('booking', detailItem);
                     }}
                   >
-                    Request booking
-                    <ArrowRight size={15} aria-hidden="true" />
+                    {isItemUnavailable(detailItem) ? 'Unavailable' : 'Request booking'}
+                    {!isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   <button
                     type="button"
                     className="button outline small"
+                    disabled={isItemUnavailable(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
-                      requireAuth('contact');
+                      requireAuth('contact', detailItem);
                     }}
                   >
                     <MessageSquare size={15} aria-hidden="true" />
@@ -2023,23 +2051,25 @@ export default function Home() {
                   <button
                     type="button"
                     className="button dark small"
+                    disabled={isItemUnavailable(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
-                      requireAuth('apply');
+                      requireAuth('apply', detailItem);
                     }}
                   >
-                    Apply now
-                    <ArrowRight size={15} aria-hidden="true" />
+                    {isItemUnavailable(detailItem) ? 'Unavailable' : 'Apply now'}
+                    {!isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   {detailItem.work_type !== 'full-time' && (
                     <button
                       type="button"
                       className="button outline small"
+                      disabled={isItemUnavailable(detailItem)}
                       onClick={() => {
                         setSelected(detailItem);
                         setDetailItem(null);
-                        requireAuth('booking-work');
+                        requireAuth('booking-work', detailItem);
                       }}
                     >
                       Request booking
@@ -2047,12 +2077,14 @@ export default function Home() {
                   )}
                 </>
               )}
-              {detailItem.contact_phone && /^\+[1-9]\d{7,14}$/.test(detailItem.contact_phone) && (
-                <a className="card-call" href={`tel:${detailItem.contact_phone}`}>
-                  <Phone size={15} aria-hidden="true" />
-                  {detailItem.contact_phone}
-                </a>
-              )}
+              {!isItemUnavailable(detailItem) &&
+                detailItem.contact_phone &&
+                /^\+[1-9]\d{7,14}$/.test(detailItem.contact_phone) && (
+                  <a className="card-call" href={`tel:${detailItem.contact_phone}`}>
+                    <Phone size={15} aria-hidden="true" />
+                    {detailItem.contact_phone}
+                  </a>
+                )}
             </div>
 
             <div className="detail-reviews">

@@ -145,8 +145,11 @@ export default function CardMenu({ items = [], label = 'More actions' }) {
                 key={item.label}
                 type="button"
                 role={supportsFocusGroup ? undefined : 'menuitem'}
+                disabled={Boolean(item.disabled)}
+                title={item.disabled && item.disabledReason ? item.disabledReason : undefined}
                 className={`card-more-item ${item.tone === 'danger' ? 'is-danger' : ''}`}
                 onClick={() => {
+                  if (item.disabled) return;
                   closeMenu();
                   item.onClick?.();
                 }}
