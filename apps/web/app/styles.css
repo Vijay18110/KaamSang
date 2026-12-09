@@ -1126,7 +1126,6 @@ p {
   min-inline-size: 0;
   max-inline-size: 100%;
   position: relative;
-  overflow: clip;
   padding: 1.25rem;
   border-radius: 1.25rem;
   background: linear-gradient(180deg, #ffffff 0%, #fafcf8 100%);
@@ -1171,30 +1170,34 @@ p {
   @keyframes card-enter-fade {
     from {
       opacity: 0;
-      transform: translateY(14px) scale(0.985);
+      translate: 0 14px;
+      scale: 0.985;
     }
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      translate: 0 0;
+      scale: 1;
     }
   }
 
   @keyframes card-scroll-reveal {
-    entry 0% {
-      opacity: 0.25;
-      transform: translateY(20px) scale(0.975);
+    from {
+      opacity: 0.65;
+      translate: 0 18px;
+      scale: 0.985;
     }
-    entry 100% {
+    to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      translate: 0 0;
+      scale: 1;
     }
   }
 
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     .marketplace-card {
-      animation: card-scroll-reveal linear both;
+      animation: card-scroll-reveal auto linear both;
       animation-timeline: view(block);
-      animation-range: entry 0% entry 30%;
+      animation-range: entry 0% entry 20%;
     }
   }
 
