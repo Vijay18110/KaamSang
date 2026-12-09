@@ -2,16 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Activity,
-  ArrowUpRight,
-  Building2,
-  ClipboardList,
-  Compass,
-  LogOut,
-  MapPin,
-  UserRound,
-} from 'lucide-react';
+import { LogOut, MapPin } from 'lucide-react';
 import { clearSession } from './auth-client';
 import GlassNav from './glass-nav';
 
@@ -51,14 +42,6 @@ export default function DashboardShell({ section, title, description, stats, unr
     ? [area.locality, area.city].filter(Boolean).join(', ') || 'Selected map pin'
     : 'Choose your area';
 
-  const topLinks = [
-    { key: 'explore', label: 'Explore', href: '/', Icon: Compass },
-    { key: 'activity', label: 'My activity', href: '/dashboard/activity', Icon: Activity, badge: unreadCount },
-    { key: 'posts', label: 'Posts', href: '/dashboard/posts', Icon: ClipboardList },
-    { key: 'business', label: 'Business', href: '/dashboard/business', Icon: Building2 },
-    { key: 'profile', label: 'Profile', href: '/dashboard/profile', Icon: UserRound },
-  ];
-
   return (
     <div className="app-page-shell">
       <header className="header top-bar">
@@ -84,39 +67,12 @@ export default function DashboardShell({ section, title, description, stats, unr
             </Link>
           </div>
 
-          <nav className="header-actions" aria-label="Primary">
-            {topLinks.map(({ key, label, href, Icon, badge }) => (
-              <Link
-                key={key}
-                href={href}
-                className={`text-btn ${section === key ? 'is-active' : ''}`}
-              >
-                <Icon size={15} aria-hidden="true" />
-                {label}
-                {badge > 0 && <span className="nav-badge">{badge}</span>}
-              </Link>
-            ))}
+          <div className="page-header-actions">
             <button
               type="button"
               className="text-btn"
               data-tip="Sign out of your account"
-              data-tip-pos="bottom"
-              onClick={signOut}
-            >
-              <LogOut size={15} aria-hidden="true" />
-              Sign out
-            </button>
-            <Link href="/" className="button dark small">
-              Marketplace
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          </nav>
-
-          <div className="page-mobile-actions">
-            <button
-              type="button"
-              className="text-btn"
-              aria-label="Sign out"
+              data-tip-pos="bottom-left"
               onClick={signOut}
             >
               <LogOut size={15} aria-hidden="true" />
