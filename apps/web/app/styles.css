@@ -1276,8 +1276,25 @@ p {
   box-shadow: 0 0 0 3px #dcf0dc;
 }
 
-.worker-outside {
-  background: #f9faf7;
+.worker-status.unavailable,
+.worker-status.outside_schedule {
+  color: #b91c1c !important;
+}
+
+.worker-status.unavailable i,
+.worker-status.outside_schedule i {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px #fee2e2, 0 0 8px rgb(239 68 68 / 0.45);
+}
+
+.marketplace-card.worker-outside {
+  background: linear-gradient(180deg, #ffffff 0%, #fffafa 100%);
+  border-color: #f3d4d4;
+}
+
+.marketplace-card.worker-outside::before {
+  background: linear-gradient(90deg, #ef4444, #b91c1c, #f87171);
+  opacity: 0.65;
 }
 
 .card-tags {

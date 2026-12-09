@@ -1528,7 +1528,9 @@ export default function Home() {
                 return (
                   <article
                     className={`card marketplace-card ${index >= 6 ? 'deferred-card' : ''} ${
-                      tab === 'people' && item.availability_status === 'outside_schedule' ? 'worker-outside' : ''
+                      item.availability_status === 'unavailable' || item.availability_status === 'outside_schedule'
+                        ? 'worker-outside'
+                        : ''
                     }`}
                     style={{ '--card-i': index % 8 }}
                     key={item.id}
@@ -1545,16 +1547,16 @@ export default function Home() {
                         <div className="identity-name">
                           <strong>{item.provider_name || item.hirer_name}</strong>
                           <span>{tab === 'work' ? 'Hiring' : 'Skill provider'}</span>
-                          {tab === 'people' && (
-                            <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
-                              <i aria-hidden="true" />
-                              {item.availability_status === 'available_now'
-                                ? 'Available now'
-                                : item.availability_status === 'outside_schedule'
-                                ? 'Outside hours'
-                                : 'Schedule open'}
-                            </span>
-                          )}
+                          <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
+                            <i aria-hidden="true" />
+                            {item.availability_status === 'available_now'
+                              ? 'Available now'
+                              : item.availability_status === 'unavailable'
+                              ? 'Unavailable'
+                              : item.availability_status === 'outside_schedule'
+                              ? 'Outside hours'
+                              : 'Schedule open'}
+                          </span>
                         </div>
                       </div>
                       <div className="card-tags">
