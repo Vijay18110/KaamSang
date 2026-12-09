@@ -90,6 +90,8 @@ export default function Profile({ token }) {
   const [copied, setCopied] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [pendingAvatar, setPendingAvatar] = useState(null);
+  const [pendingCover, setPendingCover] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
   const avatarInputRef = useRef(null);
   const coverInputRef = useRef(null);
@@ -226,13 +228,26 @@ export default function Profile({ token }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setNoticeError(false);
+    try {
+      const previewUrl = await compressImage(file, 256, 256);
+      setPendingAvatar(previewUrl);
+      setActiveTab('media');
+    } catch (err) {
+      setNoticeError(true);
+      setNotice(friendlyError(err));
+    }
+  }
+
+  async function savePendingAvatar() {
+    if (!pendingAvatar) return;
     setUploadingPhoto(true);
     setNoticeError(false);
     try {
-      const avatarDataUrl = await compressImage(file, 256, 256);
-      const res = await call('/me/avatar', 'POST', { avatarDataUrl });
+      const res = await call('/me/avatar', 'POST', { avatarDataUrl: pendingAvatar });
       setProfile((prev) => (prev ? { ...prev, avatar_url: res.avatar_url } : prev));
-      setNotice('Profile photo updated.');
+      setPendingAvatar(null);
+      setNotice('Profile photo saved.');
     } catch (err) {
       setNoticeError(true);
       setNotice(friendlyError(err));
@@ -247,6 +262,7 @@ export default function Profile({ token }) {
     try {
       await call('/me/avatar', 'DELETE');
       setProfile((prev) => (prev ? { ...prev, avatar_url: null } : prev));
+      setPendingAvatar(null);
       setNotice('Profile photo removed.');
     } catch (err) {
       setNoticeError(true);
@@ -256,13 +272,16 @@ export default function Profile({ token }) {
     }
   }
 
-  async function applyCoverUrl(coverUrl) {
+  async function savePendingCover(targetUrl) {
+    const coverUrl = targetUrl || pendingCover;
+    if (!coverUrl) return;
     setUploadingCover(true);
     setNoticeError(false);
     try {
       const res = await call('/me/cover', 'POST', { coverUrl });
       setProfile((prev) => (prev ? { ...prev, cover_url: res.cover_url } : prev));
-      setNotice('Cover theme updated.');
+      setPendingCover(null);
+      setNotice('Cover theme saved.');
     } catch (err) {
       setNoticeError(true);
       setNotice(friendlyError(err));
@@ -275,15 +294,14 @@ export default function Profile({ token }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setUploadingCover(true);
     setNoticeError(false);
     try {
-      const coverDataUrl = await compressImage(file, 1200, 380);
-      await applyCoverUrl(coverDataUrl);
+      const previewUrl = await compressImage(file, 1200, 380);
+      setPendingCover(previewUrl);
+      setActiveTab('media');
     } catch (err) {
       setNoticeError(true);
       setNotice(friendlyError(err));
-      setUploadingCover(false);
     }
   }
 
@@ -389,7 +407,7 @@ export default function Profile({ token }) {
       ) : (
         <>
           <section className="profile-banner-card">
-            <div className="profile-cover" style={getCoverStyle(profile.cover_url)}>
+            <div className="profile-cover" style={getCoverStyle(pendingCover || profile.cover_url)}>
               <span className="profile-cover-kicker">YOUR KAAMSANG PROFILE</span>
               <button
                 type="button"
@@ -405,8 +423,8 @@ export default function Profile({ token }) {
               <div className="profile-banner-identity">
                 <div className="profile-avatar-wrap profile-avatar-overlap">
                   <div className="profile-avatar-lg">
-                    {profile.avatar_url ? (
-                      <img src={profile.avatar_url} alt={`${profile.name} profile photo`} />
+                    {pendingAvatar || profile.avatar_url ? (
+                      <img src={pendingAvatar || profile.avatar_url} alt={`${profile.name} profile photo`} />
                     ) : (
                       <span aria-hidden="true">{initials}</span>
                     )}
@@ -416,7 +434,7 @@ export default function Profile({ token }) {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="visually-hidden"
-                    aria-label="Upload profile photo"
+                    aria-label="Choose profile photo"
                     onChange={handleAvatarChange}
                   />
                   <button
@@ -424,23 +442,11 @@ export default function Profile({ token }) {
                     className="avatar-upload-btn"
                     disabled={uploadingPhoto}
                     aria-label={profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
-                    data-tip={uploadingPhoto ? 'Uploading…' : profile.avatar_url ? 'Change photo' : 'Upload photo'}
+                    data-tip={profile.avatar_url ? 'Change photo' : 'Choose photo'}
                     onClick={() => avatarInputRef.current?.click()}
                   >
                     <Camera size={14} aria-hidden="true" />
                   </button>
-                  {profile.avatar_url && (
-                    <button
-                      type="button"
-                      className="avatar-remove-btn"
-                      disabled={uploadingPhoto}
-                      aria-label="Remove profile photo"
-                      data-tip="Remove photo"
-                      onClick={removeAvatar}
-                    >
-                      <X size={12} aria-hidden="true" />
-                    </button>
-                  )}
                 </div>
 
                 <div className="profile-banner-meta">
@@ -674,7 +680,36 @@ export default function Profile({ token }) {
               <div className="media-editor-grid">
                 <div>
                   <h4 className="subhead-sm">Profile photo</h4>
-                  <p className="field-hint">Upload a clear face photo (square cropped automatically).</p>
+                  <p className="field-hint">
+                    Choose a clear face photo to preview it, then click Save photo when ready.
+                  </p>
+                  {pendingAvatar && (
+                    <div className="media-preview-box">
+                      <img src={pendingAvatar} alt="Selected profile preview" className="media-preview-avatar" />
+                      <div>
+                        <strong>Preview ready</strong>
+                        <small>Click Save photo to update your profile.</small>
+                      </div>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="button dark small"
+                          disabled={uploadingPhoto}
+                          onClick={savePendingAvatar}
+                        >
+                          {uploadingPhoto ? 'Saving…' : 'Save photo'}
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline small"
+                          disabled={uploadingPhoto}
+                          onClick={() => setPendingAvatar(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="media-actions-row">
                     <button
                       type="button"
@@ -683,9 +718,9 @@ export default function Profile({ token }) {
                       onClick={() => avatarInputRef.current?.click()}
                     >
                       <Camera size={15} aria-hidden="true" />
-                      {uploadingPhoto ? 'Uploading…' : profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
+                      {profile.avatar_url || pendingAvatar ? 'Choose different photo' : 'Choose profile photo'}
                     </button>
-                    {profile.avatar_url && (
+                    {profile.avatar_url && !pendingAvatar && (
                       <button
                         type="button"
                         className="button outline small"
@@ -700,13 +735,13 @@ export default function Profile({ token }) {
 
                 <div>
                   <h4 className="subhead-sm">Cover banner</h4>
-                  <p className="field-hint">Pick a modern gradient theme or upload your own cover photo.</p>
+                  <p className="field-hint">Select a theme or choose an image to preview, then save.</p>
                   <input
                     ref={coverInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="visually-hidden"
-                    aria-label="Upload cover image"
+                    aria-label="Choose cover image"
                     onChange={handleCoverFile}
                   />
                   <div className="cover-preset-grid">
@@ -715,14 +750,42 @@ export default function Profile({ token }) {
                         key={preset.id}
                         type="button"
                         disabled={uploadingCover}
-                        className={`cover-swatch ${profile.cover_url === preset.id ? 'is-selected' : ''}`}
+                        className={`cover-swatch ${
+                          (pendingCover || profile.cover_url) === preset.id ? 'is-selected' : ''
+                        }`}
                         style={{ backgroundImage: preset.background }}
-                        onClick={() => applyCoverUrl(preset.id)}
+                        onClick={() => setPendingCover(preset.id)}
                       >
                         <span>{preset.label}</span>
                       </button>
                     ))}
                   </div>
+                  {pendingCover && (
+                    <div className="media-preview-box">
+                      <div>
+                        <strong>Cover preview applied above</strong>
+                        <small>Click Save cover to keep this banner.</small>
+                      </div>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="button dark small"
+                          disabled={uploadingCover}
+                          onClick={() => savePendingCover(pendingCover)}
+                        >
+                          {uploadingCover ? 'Saving…' : 'Save cover'}
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline small"
+                          disabled={uploadingCover}
+                          onClick={() => setPendingCover(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="media-actions-row">
                     <button
                       type="button"
@@ -731,7 +794,7 @@ export default function Profile({ token }) {
                       onClick={() => coverInputRef.current?.click()}
                     >
                       <ImageIcon size={15} aria-hidden="true" />
-                      {uploadingCover ? 'Uploading…' : 'Upload custom cover'}
+                      Choose custom cover
                     </button>
                   </div>
                 </div>
