@@ -1399,8 +1399,7 @@ p {
   position: relative;
 }
 
-.card-more summary {
-  list-style: none;
+.card-more-trigger {
   display: inline-grid;
   place-items: center;
   min-inline-size: 2.25rem;
@@ -1409,43 +1408,118 @@ p {
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 700;
   cursor: pointer;
 }
 
-.card-more summary::-webkit-details-marker {
+.card-more-trigger:hover,
+.card-more-trigger.is-open {
+  border-color: var(--border-strong);
+  background: var(--surface-tint);
+  color: var(--brand);
+}
+
+.card-more-popover {
+  margin: 0;
+  padding: 0.4rem;
+  min-inline-size: 12.25rem;
+  border: 1px solid #d5e3ce;
+  border-radius: 0.95rem;
+  background: rgb(255 255 255 / 0.96);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow: 0 20px 44px rgb(16 38 28 / 0.2), 0 0 0 1px rgb(255 255 255 / 0.65) inset;
+  color: var(--ink);
+  overflow: visible;
+}
+
+.card-more-popover:not([popover]) {
   display: none;
+  position: fixed;
+  z-index: 2600;
 }
 
-.card-more > div {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.35rem);
-  z-index: 10;
+.card-more-popover.is-fallback-open {
+  display: block;
+}
+
+@supports (position-area: block-end) {
+  .card-more-popover[popover] {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto;
+    margin-block-start: 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-more-popover[popover] {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+    transition: opacity, transform, display, overlay;
+    transition-duration: 140ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .card-more-popover[popover]:popover-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
+}
+
+.card-more-list {
   display: grid;
-  min-inline-size: 9.5rem;
-  padding: 0.35rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
+  gap: 0.15rem;
 }
 
-.card-more button {
-  min-block-size: 2.25rem;
+.card-more-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-block-size: 2.35rem;
   border: 0;
-  border-radius: 0.4rem;
+  border-radius: 0.625rem;
   background: transparent;
   text-align: left;
-  padding: 0.45rem 0.65rem;
-  font-size: 0.75rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink-soft);
 }
 
-.card-more button:hover {
+.card-more-item svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.card-more-item:hover,
+.card-more-item:focus-visible {
   background: var(--surface-tint);
+  color: var(--brand);
+}
+
+.card-more-item:hover svg,
+.card-more-item:focus-visible svg {
+  color: var(--brand);
+}
+
+.card-more-item.is-danger {
+  color: #8f2d2d;
+}
+
+.card-more-item.is-danger svg {
+  color: #b84444;
+}
+
+.card-more-item.is-danger:hover,
+.card-more-item.is-danger:focus-visible {
+  background: #fdecec;
+  color: #7c1f1f;
 }
 
 /* Skeleton Cards */
@@ -1666,28 +1740,28 @@ footer p {
   color: var(--ink-soft);
 }
 
-/* Native Top-Layer Modal Dialogs & Exit Fallback */
+/* Native Top-Layer Modal Dialogs — Modern Botanical Glass Styling */
 dialog.ks-modal {
-  width: min(100% - 1.5rem, 30rem);
-  max-height: 92dvh;
+  width: min(100% - 1.5rem, 30.5rem);
+  max-height: 90dvh;
   overflow: hidden;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: #fbfcf8;
+  border: 1px solid rgb(202 220 194 / 0.85);
+  border-radius: 1.375rem;
+  background: #ffffff;
   color: var(--ink);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 32px 72px rgb(12 31 23 / 0.32), 0 0 0 1px rgb(255 255 255 / 0.7) inset;
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 240ms;
-  transition-timing-function: ease-out;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   transition-behavior: allow-discrete;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   dialog.ks-modal {
-    transform: scale(0.95) translateY(8px);
+    transform: scale(0.94) translateY(14px);
   }
 }
 
@@ -1699,7 +1773,7 @@ dialog.ks-modal[open]:where(:not([data-closing])) {
   @media (prefers-reduced-motion: no-preference) {
     transform: scale(1) translateY(0);
     @starting-style {
-      transform: scale(0.95) translateY(8px);
+      transform: scale(0.94) translateY(14px);
     }
   }
 }
@@ -1708,7 +1782,7 @@ dialog.ks-modal.booking-dialog,
 dialog.ks-modal.activity-dialog,
 dialog.ks-modal.detail-dialog,
 dialog.ks-modal.wide-form-dialog {
-  width: min(100% - 1.5rem, 45rem);
+  width: min(100% - 1.5rem, 45.5rem);
 }
 
 dialog:modal {
@@ -1718,8 +1792,8 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgb(16 38 28 / 0);
-  backdrop-filter: blur(0px);
+  background-color: rgb(10 25 19 / 0);
+  backdrop-filter: blur(0px) saturate(100%);
   transition-property: background-color, backdrop-filter, display, overlay;
   transition-duration: 240ms;
   transition-timing-function: ease-out;
@@ -1727,22 +1801,65 @@ dialog::backdrop {
 }
 
 dialog[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgb(16 38 28 / 0.48);
-  backdrop-filter: blur(4px);
+  background-color: rgb(10 25 19 / 0.56);
+  backdrop-filter: blur(8px) saturate(135%);
   @starting-style {
-    background-color: rgb(16 38 28 / 0);
-    backdrop-filter: blur(0px);
+    background-color: rgb(10 25 19 / 0);
+    backdrop-filter: blur(0px) saturate(100%);
   }
 }
 
 .ks-modal-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  overflow: hidden;
+}
+
+.ks-modal-hero {
   position: relative;
-  padding: clamp(1.15rem, 2.5vw, 1.75rem);
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem 1.1rem;
+  background:
+    radial-gradient(circle at 88% 12%, rgb(163 224 106 / 0.26) 0%, transparent 52%),
+    linear-gradient(135deg, #142f24 0%, #1f4837 56%, #2f6647 100%);
+  color: #ffffff;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.ks-modal-hero-copy {
+  display: grid;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+
+.ks-modal-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  color: #dcf5ae;
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ks-modal-body {
+  padding: clamp(1.1rem, 2.5vw, 1.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
-  max-height: 92dvh;
+  background: linear-gradient(180deg, #fafcf8 0%, #ffffff 28%);
 }
 
 form.wide-form-grid {
@@ -1768,28 +1885,28 @@ form.wide-form-grid textarea {
 }
 
 .ks-modal-close {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
+  position: relative;
+  flex: none;
   display: inline-grid;
   place-items: center;
   min-inline-size: 2.25rem;
   min-block-size: 2.25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--muted);
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
 }
 
 .ks-modal-close:hover {
-  background: var(--surface-tint);
-  color: var(--ink);
+  background: rgb(255 255 255 / 0.26);
+  color: #ffffff;
 }
 
 .ks-modal-title {
-  font-size: clamp(1.375rem, 2.5vw, 1.875rem);
-  margin: 0.5rem 0 1.25rem;
-  padding-inline-end: 2.5rem;
+  margin: 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  line-height: 1.2;
+  color: #ffffff;
 }
 
 .ks-modal form,
@@ -1815,16 +1932,38 @@ form.wide-form-grid textarea {
   min-block-size: 2.75rem;
   padding: 0.65rem 0.85rem;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border-radius: 0.7rem;
+  background: #fbfcf9;
   color: var(--ink);
   font-size: 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.ks-modal input:not([type='checkbox']):focus,
+.ks-modal textarea:focus,
+.workspace-dialog input:not([type='checkbox']):focus,
+.workspace-dialog textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgb(110 163 69 / 0.16);
 }
 
 .ks-modal textarea,
 .workspace-dialog textarea {
   min-block-size: 5rem;
   resize: vertical;
+}
+
+.ks-modal .button.dark {
+  background: linear-gradient(135deg, #17362a 0%, #275643 100%);
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 22px rgb(20 48 36 / 0.22);
+}
+
+.ks-modal .button.dark:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgb(20 48 36 / 0.28);
 }
 
 .switch {
@@ -1901,11 +2040,13 @@ label.phone-toggle {
 .detail-person {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.875rem;
-  padding: 0.875rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 1rem;
+  border: 1px solid #d4e3cd;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #f3f9ef 0%, #ffffff 72%);
+  box-shadow: var(--shadow-sm);
 }
 
 .detail-person > div:nth-child(2) {
@@ -4191,6 +4332,10 @@ input:-webkit-autofill:focus {
 [data-tip][data-tip-pos='left']:hover::after,
 [data-tip][data-tip-pos='left']:focus-visible::after {
   transform: translate(0, -50%);
+}
+
+[data-tip][aria-expanded='true']::after {
+  display: none !important;
 }
 
 @media (hover: none) {

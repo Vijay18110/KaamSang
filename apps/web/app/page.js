@@ -8,21 +8,25 @@ import LocationMap, { QUICK_CITIES } from './location-map';
 import ModalDialog, { closeDialogWithAnimation } from './ui-dialog';
 import GlassNav from './glass-nav';
 import ActionModalForm from './action-modal-form';
+import CardMenu from './card-menu';
 import {
   Activity,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
   Award,
+  Ban,
   Bell,
   BookOpen,
   BriefcaseBusiness,
   Building2,
+  CalendarPlus,
   Check,
   ChevronDown,
   ClipboardList,
   Clock,
   Compass,
+  Flag,
   HardHat,
   Heart,
   HeartHandshake,
@@ -155,6 +159,18 @@ export default function Home() {
     const t = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Dismiss focus-pinned [data-tip] tooltips when tapping or clicking outside
+  useEffect(() => {
+    const onPointerDown = (e) => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.hasAttribute('data-tip') && !active.contains(e.target)) {
+        active.blur();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, []);
 
   // Track scroll position for Back-to-Top button & fallback sticky header hide
   useEffect(() => {
@@ -1643,47 +1659,50 @@ export default function Home() {
                         </>
                       )}
 
-                      <details className="card-more">
-                        <summary aria-label="More options" data-tip="More actions" data-tip-pos="left">
-                          •••
-                        </summary>
-                        <div>
-                          {tab === 'people' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelected(item);
-                                requireAuth('contact');
-                              }}
-                            >
-                              Request contact
-                            </button>
-                          )}
-                          {tab === 'work' && item.work_type !== 'full-time' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelected(item);
-                                requireAuth('booking-work');
-                              }}
-                            >
-                              Request booking
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
+                      <CardMenu
+                        label="More actions"
+                        items={[
+                          ...(tab === 'people'
+                            ? [
+                                {
+                                  label: 'Request contact',
+                                  Icon: MessageSquare,
+                                  onClick: () => {
+                                    setSelected(item);
+                                    requireAuth('contact');
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(tab === 'work' && item.work_type !== 'full-time'
+                            ? [
+                                {
+                                  label: 'Request booking',
+                                  Icon: CalendarPlus,
+                                  onClick: () => {
+                                    setSelected(item);
+                                    requireAuth('booking-work');
+                                  },
+                                },
+                              ]
+                            : []),
+                          {
+                            label: 'Report',
+                            Icon: Flag,
+                            tone: 'danger',
+                            onClick: () => {
                               setSelected(item);
                               requireAuth('report');
-                            }}
-                          >
-                            Report
-                          </button>
-                          <button type="button" onClick={() => blockUser(item)}>
-                            Block account
-                          </button>
-                        </div>
-                      </details>
+                            },
+                          },
+                          {
+                            label: 'Block account',
+                            Icon: Ban,
+                            tone: 'danger',
+                            onClick: () => blockUser(item),
+                          },
+                        ]}
+                      />
                     </div>
                   </article>
                 );
