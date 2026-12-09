@@ -1516,11 +1516,21 @@ export default function Home() {
             <div className={`cards ${viewMode === 'list' ? 'cards-list' : ''}`}>
               {sortedItems.map((item, index) => {
                 const isSaved = savedIds.has(item.id);
+                const locStr = `${item.locality || ''} ${item.city || ''}`;
+                const showPin = item.pincode && !locStr.includes(item.pincode);
+                const locLabel = [item.locality, item.city, showPin ? item.pincode : '']
+                  .filter(Boolean)
+                  .join(', ');
+                const amount = Number(item.rate ?? item.budget ?? 0);
+                const formattedAmount = Number.isFinite(amount)
+                  ? amount.toLocaleString('en-IN')
+                  : String(item.rate ?? item.budget ?? '');
                 return (
                   <article
                     className={`card marketplace-card ${index >= 6 ? 'deferred-card' : ''} ${
                       tab === 'people' && item.availability_status === 'outside_schedule' ? 'worker-outside' : ''
                     }`}
+                    style={{ '--card-i': index % 8 }}
                     key={item.id}
                   >
                     <div className="card-head">
@@ -1563,7 +1573,7 @@ export default function Home() {
                     <div className="job-badges">
                       <span>
                         <MapPin size={13} aria-hidden="true" />
-                        {[item.locality, item.city, item.pincode].filter(Boolean).join(', ')}
+                        {locLabel}
                       </span>
                       <span>
                         <Clock size={13} aria-hidden="true" />
@@ -1586,7 +1596,7 @@ export default function Home() {
                     <div className="card-bottom">
                       <div>
                         <small>{tab === 'work' ? 'BUDGET' : 'STARTING AT'}</small>
-                        <strong>₹{item.rate ?? item.budget}</strong>
+                        <strong>₹{formattedAmount}</strong>
                         <small> / {item.rate_type || item.work_type}</small>
                       </div>
                       {item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (

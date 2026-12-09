@@ -1126,50 +1126,100 @@ p {
   min-inline-size: 0;
   max-inline-size: 100%;
   position: relative;
+  overflow: clip;
   padding: 1.25rem;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, #ffffff 0%, #fafcf8 100%);
+  border: 1px solid #dde8d7;
+  box-shadow: 0 4px 16px rgb(20 48 34 / 0.05);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease-out;
 }
 
-.marketplace-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
+.marketplace-card::before {
+  content: '';
+  position: absolute;
+  inset-inline: 1.25rem;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, #6ea345, #1d3d31, #8bc45d);
+  opacity: 0.35;
+  transform: scaleX(0.32);
+  transform-origin: center;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out;
 }
 
-.marketplace-card:has(.card-more[open]) {
-  z-index: 6;
+@media (hover: hover) {
+  .marketplace-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 18px 36px rgb(18 44 31 / 0.12), 0 4px 12px rgb(18 44 31 / 0.05);
+    border-color: #b7d2aa;
+  }
+
+  .marketplace-card:hover::before {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .marketplace-card:hover .avatar {
+    transform: scale(1.06) rotate(-2deg);
+    box-shadow: 0 6px 14px rgb(46 92 58 / 0.18);
+  }
 }
 
-.card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes card-enter-fade {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
 
-.card-identity {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-inline-size: 0;
+  @keyframes card-scroll-reveal {
+    entry 0% {
+      opacity: 0.25;
+      transform: translateY(20px) scale(0.975);
+    }
+    entry 100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .marketplace-card {
+      animation: card-scroll-reveal linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 30%;
+    }
+  }
+
+  @supports not ((animation-timeline: view()) and (animation-range: entry)) {
+    .marketplace-card {
+      animation: card-enter-fade 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: calc(min(var(--card-i, 0), 7) * 35ms);
+    }
+  }
 }
 
 .avatar {
   width: 2.625rem;
   height: 2.625rem;
   flex: none;
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   overflow: hidden;
   display: grid;
   place-items: center;
   background: linear-gradient(140deg, #e6f2d8, #c8e2b9);
-  color: #365c3b;
+  color: #2f5734;
   font-weight: 800;
   font-size: 1rem;
+  border: 1px solid rgb(110 163 69 / 0.22);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease-out;
 }
 
 .avatar img {
@@ -1237,9 +1287,10 @@ p {
 
 .tag {
   background: var(--surface-tint);
+  border: 1px solid #d5e6cd;
   border-radius: 999px;
-  padding: 0.3rem 0.65rem;
-  color: #466d42;
+  padding: 0.28rem 0.68rem;
+  color: #3a6237;
   font-size: 0.6875rem;
   font-weight: 700;
 }
@@ -1313,11 +1364,14 @@ p {
 
 .card-bottom {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  border-top: 1px solid #edf2ea;
-  padding-top: 0.75rem;
+  margin-top: auto;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.875rem;
+  border: 1px solid #e4eee0;
+  background: linear-gradient(135deg, #f4f9ef 0%, #fbfdf9 100%);
 }
 
 .card-bottom > div:first-child small:first-child {
@@ -1343,12 +1397,21 @@ p {
   align-items: center;
   gap: 0.35rem;
   min-block-size: 2rem;
-  padding: 0.35rem 0.75rem;
+  padding: 0.35rem 0.8rem;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: #2f5f35;
+  border: 1px solid #cbe0bf;
+  background: #ffffff;
+  color: #295932;
   font-size: 0.75rem;
   font-weight: 700;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.card-call-pill:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .card-actions {
@@ -1364,10 +1427,10 @@ p {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  min-block-size: 2.25rem;
+  min-block-size: 2.35rem;
   padding: 0.45rem 0.8rem;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: 0.65rem;
   background: var(--surface-tint);
   color: var(--brand);
   font-size: 0.75rem;
@@ -1376,13 +1439,23 @@ p {
 
 .card-actions .card-primary {
   flex: 1;
-  background: var(--brand);
-  border-color: var(--brand);
+  background: linear-gradient(135deg, #17362a 0%, #275844 100%);
+  border-color: transparent;
   color: #fff;
+  box-shadow: 0 6px 14px rgb(22 54 41 / 0.16);
+}
+
+.card-actions .card-primary svg {
+  transition: transform 180ms ease-out;
 }
 
 .card-actions .card-primary:hover {
-  background: var(--brand-hover);
+  background: linear-gradient(135deg, #1f4837 0%, #2f6951 100%);
+  box-shadow: 0 10px 20px rgb(22 54 41 / 0.22);
+}
+
+.card-actions .card-primary:hover svg {
+  transform: translateX(4px);
 }
 
 .icon-action {
