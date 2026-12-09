@@ -1,7 +1,17 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, Compass, LogOut } from 'lucide-react';
+import {
+  Activity,
+  ArrowUpRight,
+  Building2,
+  ClipboardList,
+  Compass,
+  LogOut,
+  MapPin,
+  UserRound,
+} from 'lucide-react';
 import { clearSession } from './auth-client';
 import GlassNav from './glass-nav';
 
@@ -9,6 +19,18 @@ const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 export default function DashboardShell({ section, title, description, stats, unreadCount = 0, children }) {
   const router = useRouter();
+  const [area, setArea] = useState(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ks-area') || 'null');
+      if (saved && (saved.city || Number.isFinite(saved.lat))) {
+        setArea(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   async function signOut() {
     try {
@@ -25,6 +47,18 @@ export default function DashboardShell({ section, title, description, stats, unr
     }
   }
 
+  const areaLabel = area
+    ? [area.locality, area.city].filter(Boolean).join(', ') || 'Selected map pin'
+    : 'Choose your area';
+
+  const topLinks = [
+    { key: 'explore', label: 'Explore', href: '/', Icon: Compass },
+    { key: 'activity', label: 'My activity', href: '/dashboard/activity', Icon: Activity, badge: unreadCount },
+    { key: 'posts', label: 'Posts', href: '/dashboard/posts', Icon: ClipboardList },
+    { key: 'business', label: 'Business', href: '/dashboard/business', Icon: Building2 },
+    { key: 'profile', label: 'Profile', href: '/dashboard/profile', Icon: UserRound },
+  ];
+
   return (
     <div className="app-page-shell">
       <header className="header top-bar">
@@ -37,21 +71,52 @@ export default function DashboardShell({ section, title, description, stats, unr
                 <small>कामसंग</small>
               </span>
             </Link>
-            <span className="page-crumb" aria-hidden="true">
-              / {title}
-            </span>
+
+            <Link
+              href="/#discover"
+              className="location-pill"
+              data-tip="Change city or search radius on Explore"
+              data-tip-pos="bottom"
+            >
+              <MapPin size={15} aria-hidden="true" />
+              <span>{areaLabel}</span>
+              {area && <em className="location-radius-tag">{area.radiusKm || 10} km</em>}
+            </Link>
           </div>
 
-          <div className="page-header-actions">
-            <Link href="/" className="text-btn" data-tip="Back to jobs & workers feed" data-tip-pos="bottom">
-              <Compass size={15} aria-hidden="true" />
-              Explore
-            </Link>
+          <nav className="header-actions" aria-label="Primary">
+            {topLinks.map(({ key, label, href, Icon, badge }) => (
+              <Link
+                key={key}
+                href={href}
+                className={`text-btn ${section === key ? 'is-active' : ''}`}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {label}
+                {badge > 0 && <span className="nav-badge">{badge}</span>}
+              </Link>
+            ))}
             <button
               type="button"
               className="text-btn"
               data-tip="Sign out of your account"
-              data-tip-pos="bottom-left"
+              data-tip-pos="bottom"
+              onClick={signOut}
+            >
+              <LogOut size={15} aria-hidden="true" />
+              Sign out
+            </button>
+            <Link href="/" className="button dark small">
+              Marketplace
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </nav>
+
+          <div className="page-mobile-actions">
+            <button
+              type="button"
+              className="text-btn"
+              aria-label="Sign out"
               onClick={signOut}
             >
               <LogOut size={15} aria-hidden="true" />
@@ -62,11 +127,12 @@ export default function DashboardShell({ section, title, description, stats, unr
       </header>
 
       <main className="page-container">
-        <div className="page-hero-head">
-          <div>
-            <Link href="/" className="page-back-link">
-              <ArrowLeft size={14} aria-hidden="true" /> Back to marketplace
-            </Link>
+        <section className="page-hero-head">
+          <div className="intro-copy">
+            <div className="intro-kicker">
+              <span className="pulse" aria-hidden="true" />
+              KAAM BHI, KAAMGAR BHI
+            </div>
             <h1>
               {title}
               <span>.</span>
@@ -84,10 +150,25 @@ export default function DashboardShell({ section, title, description, stats, unr
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        <section className="page-card-body">{children}</section>
+        {section === 'profile' ? (
+          <section className="page-body-stack">{children}</section>
+        ) : (
+          <section className="page-card-body">{children}</section>
+        )}
       </main>
+
+      <footer>
+        <Link className="brand" href="/">
+          <span className="brandmark" aria-hidden="true">✳</span>
+          <span>
+            kaam<span>sang</span>
+          </span>
+        </Link>
+        <p>Kaam Bhi, Kaamgar Bhi.</p>
+        <span>Made for every skill &amp; every opportunity.</span>
+      </footer>
 
       <GlassNav active={section} unreadCount={unreadCount} />
     </div>
