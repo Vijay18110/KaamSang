@@ -1,9 +1,11 @@
 'use client';
 import { apiFetch } from './auth-client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
-import { Check, Clock, Copy, Heart, ShieldBan, UserRound } from 'lucide-react';
+import UserAvatar from './user-avatar';
+import { ArrowUpRight, Check, Clock, Copy, Heart, ShieldBan, UserRound } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -53,6 +55,7 @@ export default function Profile({ token }) {
         bio = '',
         city = '',
         language = '',
+        avatar_url = '',
         phone = '',
         phone_public = false,
         sms_enabled = false,
@@ -63,6 +66,7 @@ export default function Profile({ token }) {
           bio,
           city,
           language,
+          avatarUrl: avatar_url || '',
           phone,
           phonePublic: phone_public,
           smsEnabled: sms_enabled,
@@ -168,10 +172,17 @@ export default function Profile({ token }) {
             <span>YOUR ACCOUNT ID (SHARE FOR TEAM INVITES)</span>
             <code>{profile.id}</code>
           </div>
-          <button type="button" className="copy-id-btn" onClick={copyAccountId}>
-            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            <span>{copied ? 'Copied' : 'Copy ID'}</span>
-          </button>
+          <div className="account-id-actions">
+            <button type="button" className="copy-id-btn" onClick={copyAccountId}>
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>{copied ? 'Copied' : 'Copy ID'}</span>
+            </button>
+            <Link className="copy-id-btn" href={`/u/${profile.id}`}>
+              <UserRound size={14} aria-hidden="true" />
+              <span>View public profile</span>
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       )}
 
@@ -181,6 +192,25 @@ export default function Profile({ token }) {
             <UserRound size={16} aria-hidden="true" /> Personal details
           </h3>
           <form onSubmit={save}>
+            <div className="avatar-field">
+              <UserAvatar name={profile.name} src={profile.avatar_url} size="lg" />
+              <div>
+                <label>
+                  <span>Avatar image URL</span>
+                  <input
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://example.com/photo.jpg"
+                    value={profile.avatar_url || ''}
+                    onChange={(e) => setProfile({ ...profile, avatar_url: e.target.value })}
+                    aria-describedby="avatar-help"
+                  />
+                </label>
+                <small id="avatar-help" className="phone-help">
+                  A public https image link. Leave empty to show your initials instead.
+                </small>
+              </div>
+            </div>
             {['name', 'bio', 'city', 'language'].map((key) => (
               <label key={key}>
                 <span>{key[0].toUpperCase() + key.slice(1)}</span>

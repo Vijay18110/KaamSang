@@ -3,6 +3,7 @@ import { apiFetch, saveSession, clearSession } from './auth-client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Moderation from './moderation';
+import UserAvatar from './user-avatar';
 import Select from './select';
 import DateTimeField from './date-time-field';
 import LocationMap, { QUICK_CITIES } from './location-map';
@@ -1463,10 +1464,16 @@ export default function Home() {
                     key={item.id}
                   >
                     <div className="card-head">
-                      <div className="card-identity">
-                        <div className="avatar" aria-hidden="true">
-                          {(item.provider_name || item.hirer_name || '?').charAt(0).toUpperCase()}
-                        </div>
+                      <Link
+                        className="card-identity identity-link"
+                        href={`/u/${item.user_id}`}
+                        aria-label={`View the public profile of ${item.provider_name || item.hirer_name || 'this member'}`}
+                      >
+                        <UserAvatar
+                          name={item.provider_name || item.hirer_name}
+                          src={tab === 'work' ? item.hirer_avatar_url : item.provider_avatar_url}
+                          size="md"
+                        />
                         <div className="identity-name">
                           <strong>{item.provider_name || item.hirer_name}</strong>
                           <span>{tab === 'work' ? 'Hiring' : 'Skill provider'}</span>
@@ -1481,7 +1488,7 @@ export default function Home() {
                             </span>
                           )}
                         </div>
-                      </div>
+                      </Link>
                       <div className="card-tags">
                         {item.is_demo && <span className="demo-tag">Sample</span>}
                         <span className="tag">{item.category}</span>
@@ -1801,16 +1808,24 @@ export default function Home() {
         {detailItem && (
           <div className="detail-body">
             <div className="detail-person">
-              <div className="avatar" aria-hidden="true">
-                {(detailItem.provider_name || detailItem.hirer_name || '?').charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <strong>{detailItem.provider_name || detailItem.hirer_name}</strong>
-                <span>
-                  {detailItem.locality ? `${detailItem.locality}, ` : ''}
-                  {detailItem.city}
-                </span>
-              </div>
+              <Link
+                className="detail-person-link"
+                href={`/u/${detailItem.user_id}`}
+                aria-label={`View the public profile of ${detailItem.provider_name || detailItem.hirer_name || 'this member'}`}
+              >
+                <UserAvatar
+                  name={detailItem.provider_name || detailItem.hirer_name}
+                  src={tab === 'work' ? detailItem.hirer_avatar_url : detailItem.provider_avatar_url}
+                  size="lg"
+                />
+                <div>
+                  <strong>{detailItem.provider_name || detailItem.hirer_name}</strong>
+                  <span>
+                    {detailItem.locality ? `${detailItem.locality}, ` : ''}
+                    {detailItem.city}
+                  </span>
+                </div>
+              </Link>
               <div className="detail-price">
                 <strong>₹{detailItem.rate ?? detailItem.budget}</strong>
                 <small>/ {detailItem.rate_type || detailItem.work_type}</small>
@@ -1907,7 +1922,19 @@ export default function Home() {
               ) : (
                 detailReviews.items.map((rev) => (
                   <div className="review-card" key={rev.id}>
-                    <strong>{rev.rating} / 5 ★</strong>
+                    <div className="review-card-head">
+                      <UserAvatar name={rev.reviewer_name || 'KaamSang member'} src={rev.reviewer_avatar_url} size="sm" />
+                      <div>
+                        <strong>{rev.rating} / 5 ★</strong>
+                        {rev.reviewer_id ? (
+                          <Link className="review-author" href={`/u/${rev.reviewer_id}`}>
+                            {rev.reviewer_name || 'KaamSang member'}
+                          </Link>
+                        ) : (
+                          <span className="review-author">{rev.reviewer_name || 'KaamSang member'}</span>
+                        )}
+                      </div>
+                    </div>
                     <p>{rev.review_text || 'Completed booking review'}</p>
                   </div>
                 ))
