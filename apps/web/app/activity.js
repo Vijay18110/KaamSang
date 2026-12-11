@@ -1,6 +1,8 @@
 'use client';
 import { apiFetch } from './auth-client';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import UserAvatar from './user-avatar';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
 import DateTimeField from './date-time-field';
@@ -309,6 +311,14 @@ export default function Activity({ token }) {
                       <p className="row-title">
                         {new Date(x.start_at).toLocaleString()} – {new Date(x.end_at).toLocaleString()}
                       </p>
+                      {x.counterpart_id && (
+                        <small className="row-person">
+                          <Link href={`/u/${x.counterpart_id}`}>
+                            <UserAvatar name={x.counterpart_name} src={x.counterpart_avatar_url} size="xs" />
+                            <span>{x.counterpart_name || 'View profile'}</span>
+                          </Link>
+                        </small>
+                      )}
                       {x.description && <small>Work: {x.description}</small>}
                       {x.location && <small>Location: {x.location}</small>}
                       <small className="row-meta-line">
@@ -533,6 +543,14 @@ export default function Activity({ token }) {
                 data.contacts.map((x) => (
                   <div className="activity-row" key={x.id}>
                     <div className="row-main">
+                      {x.counterpart_id && (
+                        <small className="row-person">
+                          <Link href={`/u/${x.counterpart_id}`}>
+                            <UserAvatar name={x.counterpart_name} src={x.counterpart_avatar_url} size="xs" />
+                            <span>{x.counterpart_name || 'View profile'}</span>
+                          </Link>
+                        </small>
+                      )}
                       <p className="row-title">{x.message}</p>
                       <small>
                         <span className={`status-pill status-${x.status}`}>{x.status}</span>
