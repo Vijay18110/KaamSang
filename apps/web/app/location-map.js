@@ -25,8 +25,6 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
   const alive = useRef(true);
   const request = useRef(null);
   const lookupId = useRef(0);
-  const sizeObserver = useRef(null);
-  const valueRef = useRef(value);
 
   const [error, setError] = useState('');
   const [locating, setLocating] = useState(false);
@@ -36,16 +34,6 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
 
   const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
   change.current = onChange;
-  valueRef.current = value;
-
-  // A hidden dialog gives the map container zero size; Leaflet cannot project
-  // coordinates then (NaN), so skip animated bounds while it is not measurable.
-  const hasMapSize = () => {
-    const instance = map.current;
-    if (!instance) return false;
-    const size = instance.getSize();
-    return size.x > 0 && size.y > 0;
-  };
 
   const prefersReducedMotion = () =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -85,7 +73,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
       }).addTo(instance);
     }
 
-    if (animate && !prefersReducedMotion() && hasMapSize()) {
+    if (animate && !prefersReducedMotion()) {
       if (zoom) {
         instance.flyTo(coords, zoom, { duration: 0.65 });
       } else {
@@ -170,17 +158,6 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
 
         setReady(true);
         setTimeout(() => instance.invalidateSize(), 60);
-        if (typeof ResizeObserver === 'function') {
-          sizeObserver.current = new ResizeObserver(() => {
-            if (!map.current || !hasMapSize()) return;
-            map.current.invalidateSize();
-            const point = valueRef.current;
-            if (Number.isFinite(point?.lat) && Number.isFinite(point?.lng)) {
-              map.current.setView([point.lat, point.lng], Math.max(map.current.getZoom() || 12, 12), { animate: false });
-            }
-          });
-          sizeObserver.current.observe(element.current);
-        }
       })
       .catch(() => {
         setError('Map could not load. Choose a quick city below or enter your area.');
@@ -190,8 +167,6 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
       cancelled = true;
       alive.current = false;
       request.current?.abort();
-      sizeObserver.current?.disconnect();
-      sizeObserver.current = null;
       map.current?.remove();
       map.current = null;
       marker.current = null;
@@ -207,7 +182,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
       if (circle.current) {
         circle.current.setLatLng(coords);
         circle.current.setRadius((Number(radiusKm) || 10) * 1000);
-        if (!prefersReducedMotion() && hasMapSize()) {
+        if (!prefersReducedMotion()) {
           map.current.flyToBounds(circle.current.getBounds(), { padding: [24, 24], maxZoom: 14, duration: 0.45 });
         }
       } else {
