@@ -1,6 +1,7 @@
 'use client';
 import { apiFetch, saveSession, clearSession } from './auth-client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Moderation from './moderation';
 import UserAvatar from './user-avatar';
