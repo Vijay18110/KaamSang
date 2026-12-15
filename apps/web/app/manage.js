@@ -1,16 +1,524 @@
 'use client';
-import {apiFetch} from './auth-client';
-import {useEffect,useState} from 'react';
+import { apiFetch, friendlyError } from './auth-client';
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import Select from './select';
 import DashboardShell from './dashboard-shell';
-const base=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api/v1';
-export default function Manage({token}){
- const [listings,setListings]=useState([]),[posts,setPosts]=useState([]),[edit,setEdit]=useState(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- async function call(path,method='GET',body){const res=await apiFetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=res.status===204?{}:await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data;}
- async function refresh(){const [skills,work]=await Promise.all([call('/me/listings'),call('/me/work-posts')]);setListings(skills.data);setPosts(work.data)}
- useEffect(()=>{refresh().catch(e=>setNotice(e.message)).finally(()=>setLoading(false))},[token]);
- async function update(type,id,body){setBusy(true);try{await call(`/${type==='listing'?'listings':'work-posts'}/${id}`,'PATCH',body);await refresh();setEdit(null);setNotice('Changes saved.')}catch(e){setNotice(e.message)}finally{setBusy(false)}}
- function save(e){e.preventDefault();const {type,item}=edit;const selected=JSON.parse(localStorage.getItem('ks-area')||'null');const common={title:item.title,category:item.category,city:item.city,locality:item.locality,description:item.description,...(item.useMapPin&&Number.isFinite(selected?.lat)&&Number.isFinite(selected?.lng)?{location:{lat:selected.lat,lng:selected.lng}}:{})};update(type,item.id,type==='listing'?{...common,serviceAreas:(item.service_areas||[]).map(x=>x.trim()).filter(Boolean),rate:Number(item.rate),rateType:item.rate_type}:{...common,budget:Number(item.budget)});}
- const field=(key,label,type='text')=><label>{label}<input required type={type} min={type==='number'?0:undefined} step={type==='number'?'any':undefined} value={edit.item[key]??''} onChange={e=>setEdit({...edit,item:{...edit.item,[key]:e.target.value}})}/></label>;
- return <DashboardShell section="posts" title="My posts" description="Keep your skills and work opportunities up to date." stats={!loading?[{label:'Skill listings',value:listings.length,note:'Skills you have shared'},{label:'Work posts',value:posts.length,note:'Opportunities you have posted'},{label:'Live posts',value:posts.filter(x=>x.status==='published').length,note:'Currently open for work'}]:null} chart={!loading?{title:'Your marketplace',items:[{label:'Skills',value:listings.length},{label:'Work posts',value:posts.length},{label:'Published work',value:posts.filter(x=>x.status==='published').length}]}:null}>{notice&&<p role="status" className="notice">{notice}</p>}{loading?<p>Loading…</p>:<><h3 className="saved-heading">My skills</h3>{listings.length===0&&<p className="activity-empty">You have not added a skill yet.</p>}{listings.map(x=><div className="activity-row" key={x.id}><p>{x.title}<small>{x.city} · {x.status||'active'} · ₹{x.rate}/{x.rate_type}</small></p><div><button disabled={busy} onClick={()=>setEdit({type:'listing',item:{...x}})}>Edit</button><button disabled={busy} onClick={()=>update('listing',x.id,{status:x.status==='paused'?'active':'paused'})}>{x.status==='paused'?'Resume':'Pause'}</button></div></div>)}<h3 className="saved-heading">My work posts</h3>{posts.length===0&&<p className="activity-empty">You have not posted work yet.</p>}{posts.map(x=><div className="activity-row" key={x.id}><p>{x.title}<small>{x.city} · {x.status} · ₹{x.budget}</small></p>{x.can_manage&&<div><button disabled={busy} onClick={()=>setEdit({type:'post',item:{...x}})}>Edit</button>{x.status==='published'?<button disabled={busy} onClick={()=>update('post',x.id,{status:'closed'})}>Close</button>:<button disabled={busy} onClick={()=>update('post',x.id,{status:'published'})}>Reopen</button>}</div>}</div>)}</>}{edit&&<form className="manage-form" onSubmit={save}><h3>Edit {edit.type==='listing'?'skill':'work post'}</h3>{field('title','Title')}{field('category','Category')}{field('city','City')}{field('locality','Locality or village')}{<label className="booking-toggle"><input type="checkbox" checked={edit.item.useMapPin===true} onChange={e=>setEdit({...edit,item:{...edit.item,useMapPin:e.target.checked}})}/><span>Use selected marketplace map pin for nearby search</span></label>}{edit.type==='listing'&&<label>Other service areas (comma separated)<input value={(edit.item.service_areas||[]).join(',')} onChange={e=>setEdit({...edit,item:{...edit.item,service_areas:e.target.value.split(',')}})}/></label>}{field('description','Description')}{field(edit.type==='listing'?'rate':'budget',edit.type==='listing'?'Rate in ₹':'Budget in ₹','number')}{edit.type==='listing'&&<label>Rate type<Select label="Rate type" value={edit.item.rate_type} onChange={value=>setEdit({...edit,item:{...edit.item,rate_type:value}})} options={['hour','day','project','month'].map(x=>({value:x,label:`Per ${x}`}))}/></label>}<div className="card-actions"><button className="button dark small" disabled={busy} type="submit">Save changes</button><button type="button" onClick={()=>setEdit(null)}>Cancel</button></div></form>}</DashboardShell>;
+import ModalDialog from './ui-dialog';
+import { FORM_RULES, FormField } from './form-kit';
+import Link from 'next/link';
+import { BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle, Plus, Search, Sparkles } from 'lucide-react';
+
+const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
+export default function Manage({ token }) {
+  const [listings, setListings] = useState([]);
+  const [posts, setPosts] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [noticeError, setNoticeError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const qNorm = searchQuery.trim().toLowerCase();
+  const matchesQuery = (...fields) =>
+    !qNorm || fields.some((v) => String(v || '').toLowerCase().includes(qNorm));
+  const filteredListings = listings.filter((x) =>
+    matchesQuery(x.title, x.category, x.description, x.address, x.locality, x.city, x.pincode, x.status, x.rate_type)
+  );
+  const filteredPosts = posts.filter((x) =>
+    matchesQuery(x.title, x.category, x.description, x.address, x.locality, x.city, x.pincode, x.status, x.work_type)
+  );
+
+  const {
+    register,
+    control,
+    reset,
+    getValues,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({ mode: 'onChange', reValidateMode: 'onChange' });
+
+  async function call(path, method = 'GET', body) {
+    const res = await apiFetch(base + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = res.status === 204 ? {} : await res.json();
+    if (!res.ok) throw Error(data.error || 'Request failed');
+    return data;
+  }
+
+  async function refresh() {
+    const [skills, work] = await Promise.all([call('/me/listings'), call('/me/work-posts')]);
+    setListings(skills.data || []);
+    setPosts(work.data || []);
+  }
+
+  useEffect(() => {
+    refresh()
+      .catch((e) => {
+        setNoticeError(true);
+        setNotice(friendlyError(e));
+      })
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  function startEdit(type, item) {
+    setEdit({ type, item });
+    reset({
+      title: item.title || '',
+      category: item.category || '',
+      city: item.city || '',
+      state: item.state || '',
+      country: item.country || 'India',
+      pincode: item.pincode || '',
+      address: item.address || item.locality || '',
+      rateOrBudget: type === 'listing' ? (item.rate ?? '') : (item.budget ?? ''),
+      rateType: item.rate_type || 'hour',
+      experienceYears: item.experience_years ?? '',
+      experienceNote: item.experience_note || '',
+      serviceAreas: (item.service_areas || []).join(', '),
+      description: item.description || '',
+      useMapPin: false,
+    });
+  }
+
+  async function update(type, id, body) {
+    setBusy(true);
+    setNoticeError(false);
+    try {
+      await call(`/${type === 'listing' ? 'listings' : 'work-posts'}/${id}`, 'PATCH', body);
+      await refresh();
+      setEdit(null);
+      setNotice('Changes saved.');
+    } catch (e) {
+      setNoticeError(true);
+      setNotice(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save(values) {
+    const { type, item } = edit;
+    let selected = null;
+    try {
+      selected = JSON.parse(localStorage.getItem('ks-area') || 'null');
+    } catch {}
+    const common = {
+      title: values.title.trim(),
+      category: values.category.trim(),
+      city: values.city.trim(),
+      state: values.state.trim(),
+      country: values.country.trim(),
+      pincode: values.pincode.trim(),
+      address: values.address.trim(),
+      locality: values.address.trim().slice(0, 100),
+      description: values.description.trim(),
+      ...(values.useMapPin && Number.isFinite(selected?.lat) && Number.isFinite(selected?.lng)
+        ? { location: { lat: selected.lat, lng: selected.lng } }
+        : {}),
+    };
+    await update(
+      type,
+      item.id,
+      type === 'listing'
+        ? {
+            ...common,
+            serviceAreas: String(values.serviceAreas || '')
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean),
+            rate: Number(values.rateOrBudget),
+            rateType: values.rateType,
+            experienceYears: values.experienceYears === '' ? null : Number(values.experienceYears),
+            experienceNote: (values.experienceNote || '').trim(),
+          }
+        : { ...common, budget: Number(values.rateOrBudget) }
+    );
+  }
+
+  return (
+    <DashboardShell
+      section="posts"
+      title="My Posts"
+      description="Manage your published skills, open kaam posts, pricing, and availability."
+      headerAction={
+        <div className="dashboard-quick-ctas">
+          <Link href="/?action=post" className="button dark small">
+            <Plus size={15} aria-hidden="true" />
+            Post a kaam
+          </Link>
+          <Link href="/?action=listing" className="button outline small">
+            <Sparkles size={15} aria-hidden="true" />
+            Add skill
+          </Link>
+        </div>
+      }
+      stats={
+        !loading
+          ? [
+              { label: 'Skills', value: listings.length },
+              { label: 'Kaam', value: posts.length },
+              { label: 'Live', value: posts.filter((x) => x.status === 'published').length },
+            ]
+          : null
+      }
+    >
+      {notice && (
+        <p role="status" className={`notice ${noticeError ? 'error' : ''}`}>
+          {notice}
+        </p>
+      )}
+
+      <div className="dashboard-search-bar">
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search skills & kaam by title, area, or pincode..."
+          aria-label="Search your posts"
+        />
+      </div>
+
+      <div className="segmented-tabs" role="tablist" aria-label="Filter posts">
+        {[
+          ['all', 'All', filteredListings.length + filteredPosts.length],
+          ['skills', 'My skills', filteredListings.length],
+          ['kaam', 'My kaam', filteredPosts.length],
+        ].map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'is-active' : ''}
+            onClick={() => setTab(key)}
+          >
+            <span>{label}</span>
+            <em>{count}</em>
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <p className="activity-empty">Loading your posts…</p>
+      ) : (
+        <>
+          {(tab === 'all' || tab === 'skills') && (
+            <section className="activity-section">
+              <h3>
+                <Sparkles size={16} aria-hidden="true" /> My skills
+              </h3>
+              {filteredListings.length === 0 ? (
+                <div className="empty-inline-card">
+                  <p className="activity-empty">{qNorm ? 'No matching skills.' : 'You have not added a skill yet.'}</p>
+                  {!qNorm && (
+                    <Link href="/?action=listing" className="button outline small">
+                      <Sparkles size={14} aria-hidden="true" /> Add your skill
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <div className="modern-mini-grid">
+                  {filteredListings.map((x) => (
+                    <article className="mini-card" key={x.id}>
+                      <div className="mini-card-head">
+                        <span className="tag">{x.category}</span>
+                        <span className={`status-pill status-${x.status || 'active'}`}>
+                          {x.status || 'active'}
+                        </span>
+                      </div>
+                      <h3>{x.title}</h3>
+                      <small>
+                        <MapPin size={12} aria-hidden="true" />{' '}
+                        {[x.address || x.locality, x.city, x.pincode].filter(Boolean).join(', ')}
+                      </small>
+                      <strong>
+                        ₹{x.rate} <small>/ {x.rate_type}</small>
+                      </strong>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => startEdit('listing', x)}
+                        >
+                          <Edit3 size={13} aria-hidden="true" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            update('listing', x.id, { status: x.status === 'paused' ? 'active' : 'paused' })
+                          }
+                        >
+                          {x.status === 'paused' ? (
+                            <>
+                              <PlayCircle size={13} aria-hidden="true" /> Resume
+                            </>
+                          ) : (
+                            <>
+                              <PauseCircle size={13} aria-hidden="true" /> Pause
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {(tab === 'all' || tab === 'kaam') && (
+            <section className="activity-section">
+              <h3>
+                <BriefcaseBusiness size={16} aria-hidden="true" /> My kaam posts
+              </h3>
+              {filteredPosts.length === 0 ? (
+                <div className="empty-inline-card">
+                  <p className="activity-empty">{qNorm ? 'No matching kaam posts.' : 'You have not posted kaam yet.'}</p>
+                  {!qNorm && (
+                    <Link href="/?action=post" className="button dark small">
+                      <Plus size={14} aria-hidden="true" /> Post a kaam
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <div className="modern-mini-grid">
+                  {filteredPosts.map((x) => (
+                    <article className="mini-card" key={x.id}>
+                      <div className="mini-card-head">
+                        <span className="tag">{x.category}</span>
+                        <span className={`status-pill status-${x.status}`}>{x.status}</span>
+                      </div>
+                      <h3>{x.title}</h3>
+                      <small>
+                        <MapPin size={12} aria-hidden="true" />{' '}
+                        {[x.address || x.locality, x.city, x.pincode].filter(Boolean).join(', ')}
+                      </small>
+                      <strong>
+                        ₹{x.budget} <small>/ {x.work_type}</small>
+                      </strong>
+                      {x.can_manage && (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => startEdit('post', x)}
+                          >
+                            <Edit3 size={13} aria-hidden="true" /> Edit
+                          </button>
+                          {x.status === 'published' ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => update('post', x.id, { status: 'closed' })}
+                            >
+                              Close
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => update('post', x.id, { status: 'published' })}
+                            >
+                              Reopen
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      <ModalDialog
+        open={Boolean(edit)}
+        onClose={() => setEdit(null)}
+        eyebrow="UPDATE"
+        title={edit?.type === 'listing' ? 'Edit skill listing' : 'Edit kaam post'}
+        className="wide-form-dialog"
+        idPrefix="edit-post-modal"
+      >
+        {edit && (
+          <form className="wide-form-grid" noValidate onSubmit={handleSubmit(save)}>
+            <FormField id="ed-title" label="Title" required error={errors.title?.message}>
+              <input
+                id="ed-title"
+                aria-invalid={Boolean(errors.title)}
+                className={errors.title ? 'is-invalid' : ''}
+                {...register('title', FORM_RULES.requiredText('Title', 100))}
+              />
+            </FormField>
+
+            <FormField id="ed-category" label="Category" required error={errors.category?.message}>
+              <input
+                id="ed-category"
+                aria-invalid={Boolean(errors.category)}
+                className={errors.category ? 'is-invalid' : ''}
+                {...register('category', FORM_RULES.requiredText('Category', 100))}
+              />
+            </FormField>
+
+            <FormField id="ed-address" label="Full address / locality" required error={errors.address?.message} className="span-full">
+              <input
+                id="ed-address"
+                autoComplete="street-address"
+                aria-invalid={Boolean(errors.address)}
+                className={errors.address ? 'is-invalid' : ''}
+                {...register('address', FORM_RULES.requiredText('Address', 300))}
+              />
+            </FormField>
+
+            <FormField id="ed-city" label="City / district" required error={errors.city?.message}>
+              <input
+                id="ed-city"
+                autoComplete="address-level2"
+                aria-invalid={Boolean(errors.city)}
+                className={errors.city ? 'is-invalid' : ''}
+                {...register('city', FORM_RULES.requiredText('City', 100))}
+              />
+            </FormField>
+
+            <FormField id="ed-state" label="State" required error={errors.state?.message}>
+              <input
+                id="ed-state"
+                autoComplete="address-level1"
+                aria-invalid={Boolean(errors.state)}
+                className={errors.state ? 'is-invalid' : ''}
+                {...register('state', FORM_RULES.requiredText('State', 100))}
+              />
+            </FormField>
+
+            <FormField id="ed-pincode" label="Pincode" required error={errors.pincode?.message}>
+              <input
+                id="ed-pincode"
+                type="text"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                aria-invalid={Boolean(errors.pincode)}
+                className={errors.pincode ? 'is-invalid' : ''}
+                {...register('pincode', FORM_RULES.pincode(() => getValues('country')))}
+              />
+            </FormField>
+
+            <FormField id="ed-country" label="Country" required error={errors.country?.message}>
+              <input
+                id="ed-country"
+                autoComplete="country-name"
+                aria-invalid={Boolean(errors.country)}
+                className={errors.country ? 'is-invalid' : ''}
+                {...register('country', FORM_RULES.requiredText('Country', 100))}
+              />
+            </FormField>
+
+            <FormField
+              id="ed-amount"
+              label={edit.type === 'listing' ? 'Rate in ₹' : 'Budget in ₹'}
+              required
+              error={errors.rateOrBudget?.message}
+            >
+              <input
+                id="ed-amount"
+                type="number"
+                min="0"
+                step="any"
+                aria-invalid={Boolean(errors.rateOrBudget)}
+                className={errors.rateOrBudget ? 'is-invalid' : ''}
+                {...register('rateOrBudget', FORM_RULES.amount(edit.type === 'listing' ? 'Rate' : 'Budget'))}
+              />
+            </FormField>
+
+            {edit.type === 'listing' && (
+              <>
+                <FormField id="ed-ratetype" label="Rate type" required error={errors.rateType?.message}>
+                  <Controller
+                    name="rateType"
+                    control={control}
+                    rules={{ required: 'Rate type is required' }}
+                    render={({ field }) => (
+                      <Select
+                        label="Rate type"
+                        value={field.value}
+                        onChange={field.onChange}
+                        options={['hour', 'day', 'project', 'month'].map((x) => ({
+                          value: x,
+                          label: `Per ${x}`,
+                        }))}
+                      />
+                    )}
+                  />
+                </FormField>
+
+                <FormField id="ed-exp-yrs" label="Your experience (years)" error={errors.experienceYears?.message}>
+                  <input
+                    id="ed-exp-yrs"
+                    type="number"
+                    min="0"
+                    max="70"
+                    step="0.5"
+                    aria-invalid={Boolean(errors.experienceYears)}
+                    className={errors.experienceYears ? 'is-invalid' : ''}
+                    {...register('experienceYears', FORM_RULES.experienceYears(false))}
+                  />
+                </FormField>
+
+                <FormField id="ed-exp-note" label="Experience highlight (optional)" error={errors.experienceNote?.message}>
+                  <input
+                    id="ed-exp-note"
+                    aria-invalid={Boolean(errors.experienceNote)}
+                    className={errors.experienceNote ? 'is-invalid' : ''}
+                    placeholder="e.g. 5 yrs house wiring & inverter setup"
+                    {...register('experienceNote', {
+                      maxLength: { value: 300, message: 'Keep under 300 characters' },
+                    })}
+                  />
+                </FormField>
+
+                <FormField id="ed-areas" label="Other service areas (comma separated)" error={errors.serviceAreas?.message} className="span-full">
+                  <input id="ed-areas" {...register('serviceAreas')} />
+                </FormField>
+              </>
+            )}
+
+            <FormField id="ed-desc" label="Description" required error={errors.description?.message} className="span-full">
+              <textarea
+                id="ed-desc"
+                rows={2}
+                aria-invalid={Boolean(errors.description)}
+                className={errors.description ? 'is-invalid' : ''}
+                {...register('description', FORM_RULES.requiredText('Description', 2000))}
+              />
+            </FormField>
+
+            <label className="booking-toggle span-full">
+              <input type="checkbox" {...register('useMapPin')} />
+              <span>Update location with my selected marketplace map pin</span>
+            </label>
+
+            <div className="card-actions span-full">
+              <button className="button dark small" disabled={busy} type="submit">
+                {busy ? 'Saving…' : 'Save changes'}
+              </button>
+              <button type="button" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </ModalDialog>
+    </DashboardShell>
+  );
 }
