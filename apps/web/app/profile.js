@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -464,6 +465,14 @@ export default function Profile({ token }) {
                         {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                       </button>
                     )}
+                    <Link
+                      href={`/u/${encodeURIComponent(profile.user_code || profile.id)}`}
+                      className="member-code-chip"
+                      data-tip="Open your shareable public profile & slots page"
+                    >
+                      <span>View Public Profile</span>
+                      <ArrowUpRight size={12} aria-hidden="true" />
+                    </Link>
                   </div>
                   <p className="profile-account-sub">
                     {profile.primary_skill

@@ -1,13 +1,15 @@
 'use client';
-import { apiFetch, saveSession, clearSession, friendlyError } from './auth-client';
+import { apiFetch, saveSession, clearSession, friendlyError, readJsonResponse } from './auth-client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Moderation from './moderation';
 import Select from './select';
+import AppShell from './app-shell';
 import LocationMap, { QUICK_CITIES } from './location-map';
 import ModalDialog, { closeDialogWithAnimation } from './ui-dialog';
-import GlassNav from './glass-nav';
 import ActionModalForm from './action-modal-form';
+import AuthShowcase from './auth-showcase';
 import CardMenu from './card-menu';
 import {
   Activity,
@@ -32,6 +34,7 @@ import {
   Heart,
   HeartHandshake,
   Laptop,
+  Layers,
   LayoutGrid,
   List,
   LocateFixed,
@@ -39,6 +42,7 @@ import {
   MapPin,
   Menu,
   MessageSquare,
+  Palette,
   Phone,
   Plus,
   RotateCcw,
@@ -75,6 +79,62 @@ function formatRelativeTime(iso) {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
+const PHOTO_TONES = [
+  ['#5b52e5', '#16876a'],
+  ['#0f766e', '#2563eb'],
+  ['#4f46e5', '#9333ea'],
+  ['#0284c7', '#0d9488'],
+  ['#1e3a8a', '#4338ca'],
+  ['#047857', '#0369a1'],
+];
+
+function getInitials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'KS';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getToneForName(name) {
+  let hash = 0;
+  const s = String(name || '');
+  for (let i = 0; i < s.length; i += 1) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return PHOTO_TONES[hash % PHOTO_TONES.length];
+}
+
+function ProfilePhoto({ src, name, status }) {
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
+
+  const showImg = Boolean(src) && !broken;
+  const [toneA, toneB] = getToneForName(name);
+
+  return (
+    <>
+      {showImg ? (
+        <img src={src} alt={name} onError={() => setBroken(true)} />
+      ) : (
+        <span
+          className="card-photo-placeholder"
+          style={{ '--ph-a': toneA, '--ph-b': toneB }}
+          aria-hidden="true"
+        >
+          <span className="card-photo-initials">{getInitials(name)}</span>
+        </span>
+      )}
+      <span className={`card-portrait-status ${status || 'schedule_not_set'}`} aria-hidden="true" />
+    </>
+  );
+}
+
 const CATEGORIES = [
   { name: 'Agriculture', Icon: Sprout },
   { name: 'Dairy', Icon: Milk },
@@ -99,6 +159,7 @@ export default function Home() {
   const loadMoreRef = useRef(null);
   const fetchingPageRef = useRef(0);
   const lastFeedKeyRef = useRef('');
+  const pendingPaymentRef = useRef(null);
 
   const [area, setArea] = useState(null);
   const [areaOpen, setAreaOpen] = useState(false);
@@ -117,6 +178,7 @@ export default function Home() {
   const [toast, setToast] = useState(null);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [bookingReceipt, setBookingReceipt] = useState(null);
 
   const [selected, setSelected] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
@@ -162,7 +224,6 @@ export default function Home() {
   const [showTopBtn, setShowTopBtn] = useState(false);
   const [availableNow, setAvailableNow] = useState(false);
   const [sortBy, setSortBy] = useState('default');
-  const [viewMode, setViewMode] = useState('grid');
   const [savedIds, setSavedIds] = useState(new Set());
   const [savedKaamIds, setSavedKaamIds] = useState(new Set());
   const [savedOnly, setSavedOnly] = useState(false);
@@ -238,8 +299,20 @@ export default function Home() {
     }
     try {
       const params = new URLSearchParams(window.location.search);
+      const nextTab = params.get('tab');
+      if (nextTab === 'people' || nextTab === 'work') {
+        setTab(nextTab);
+      }
+      const nextQ = params.get('q');
+      if (nextQ) {
+        setQuery(nextQ);
+        setSubmitted(nextQ);
+      }
       const act = params.get('action');
-      if (act === 'post' || act === 'listing') {
+      if (act === 'login' || act === 'register') {
+        setModal(`auth/${act}`);
+        window.history.replaceState({}, '', '/');
+      } else if (act === 'post' || act === 'listing') {
         const currentToken = localStorage.getItem('ks-token') || '';
         if (currentToken) {
           setModal(act);
@@ -252,9 +325,17 @@ export default function Home() {
     } catch {
       // ignore URL errors
     }
+    const onTabSwitch = (ev) => {
+      if (ev?.detail === 'people' || ev?.detail === 'work') {
+        setTab(ev.detail);
+        setPage(1);
+      }
+    };
+    window.addEventListener('ks-explore-tab', onTabSwitch);
     window.addEventListener('ks-session', sync);
     window.addEventListener('storage', sync);
     return () => {
+      window.removeEventListener('ks-explore-tab', onTabSwitch);
       window.removeEventListener('ks-session', sync);
       window.removeEventListener('storage', sync);
     };
@@ -828,14 +909,20 @@ export default function Home() {
     const price = item.rate ?? item.budget;
     const unit = item.rate_type || item.work_type || '';
     const loc = [item.locality, item.city].filter(Boolean).join(', ');
+    const targetPath = item.is_demo
+      ? window.location.pathname
+      : tab === 'people'
+      ? `/skill/${encodeURIComponent(item.id)}`
+      : `/kaam/${encodeURIComponent(item.id)}`;
+    const shareUrl = `${window.location.origin}${targetPath}`;
     const shareText = `${item.title} — ₹${price}/${unit}${loc ? ` in ${loc}` : ''} on KaamSang`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: item.title, text: shareText, url: window.location.href });
+        await navigator.share({ title: item.title, text: shareText, url: shareUrl });
         return;
       }
-      await navigator.clipboard.writeText(`${shareText} (${window.location.href})`);
-      pushToast('Kaam details copied to clipboard — ready to share!');
+      await navigator.clipboard.writeText(`${shareText} (${shareUrl})`);
+      pushToast('Kaam details & public link copied to clipboard — ready to share!');
     } catch (err) {
       if (err?.name !== 'AbortError') {
         pushToast('Could not copy share link.', 'error');
@@ -848,6 +935,8 @@ export default function Home() {
 
   const open = (kind) => {
     setFormError('');
+    setBookingReceipt(null);
+    pendingPaymentRef.current = null;
     setModal(kind);
   };
 
@@ -897,6 +986,39 @@ export default function Home() {
     }
 
     try {
+      let paymentReceipt = null;
+      if (modal === 'booking' || modal === 'booking-work') {
+        const { paymentMode = 'platform_fee_only', paymentMethod = 'upi', paymentAccount = '', ...bookingFields } = payload;
+        const targetType = modal === 'booking' ? 'listing' : 'work_post';
+        const payKey = `${targetType}:${selected.id}:${paymentMode}`;
+        if (pendingPaymentRef.current?.key === payKey && pendingPaymentRef.current?.receipt?.id) {
+          paymentReceipt = pendingPaymentRef.current.receipt;
+        } else {
+          const payRes = await apiFetch(`${base}/payments/checkout`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              targetType,
+              targetId: selected.id,
+              paymentMode,
+              paymentMethod,
+              paymentAccount,
+            }),
+          });
+          const payData = await readJsonResponse(payRes, 'Pre-booking payment failed');
+          if (!payRes.ok) throw Error(payData.error || 'Pre-booking payment failed');
+          paymentReceipt = payData;
+          pendingPaymentRef.current = { key: payKey, receipt: payData };
+        }
+        body =
+          modal === 'booking'
+            ? { listingId: selected.id, paymentId: paymentReceipt.id, ...bookingFields }
+            : { paymentId: paymentReceipt.id, ...bookingFields };
+      }
+
       const r = await apiFetch(`${base}/${path}`, {
         method: 'POST',
         headers: {
@@ -905,8 +1027,12 @@ export default function Home() {
         },
         body: JSON.stringify(body),
       });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || 'Something went wrong');
+      const data = await readJsonResponse(r, 'Something went wrong');
+      if (!r.ok) {
+        if (r.status === 402) pendingPaymentRef.current = null;
+        throw Error(data.error || 'Something went wrong');
+      }
+      pendingPaymentRef.current = null;
 
       if (modal === 'auth/login') {
         saveSession(data);
@@ -932,23 +1058,36 @@ export default function Home() {
             })
             .catch(() => {});
         }
-        setModal('');
         setDetailItem(null);
-        const msg = ['booking', 'booking-work'].includes(modal)
-          ? `Booking request sent (ID: ${data.requester_code || me?.user_code || 'Verified'}). ${
-              data.smsStatus === 'queued'
-                ? 'An SMS was queued for the recipient.'
-                : 'Track updates in My activity.'
+        if (['booking', 'booking-work'].includes(modal)) {
+          const paidNow = paymentReceipt?.amount_paid_now ?? data.amount_paid ?? 0;
+          const balanceLater = data.balance_due ?? paymentReceipt?.balance_due ?? 0;
+          const receiptNo = paymentReceipt?.receipt_no || data.receipt_no || '';
+          setBookingReceipt({
+            receiptNo,
+            paidNow,
+            balanceLater,
+            paymentMode: paymentReceipt?.payment_mode || payload.paymentMode || 'platform_fee_only',
+            title: selected?.title || 'Booking request',
+            location: payload.city || payload.location || '',
+          });
+          pushToast(
+            `Booking sent! Receipt ${receiptNo} · ₹${paidNow} paid.${
+              balanceLater > 0 ? ` Balance due later: ₹${balanceLater}.` : ' Full advance settled!'
             }`
-          : ['contact', 'apply', 'report'].includes(modal)
-          ? modal === 'report'
-            ? 'Report submitted. Thank you for keeping KaamSang safe.'
-            : 'Request sent! Track it in My activity.'
-          : 'Published successfully!';
-        pushToast(msg);
-        if (['listing', 'post'].includes(modal)) {
-          setTab(modal === 'listing' ? 'people' : 'work');
-          setSubmitted('');
+          );
+        } else {
+          setModal('');
+          const msg = ['contact', 'apply', 'report'].includes(modal)
+            ? modal === 'report'
+              ? 'Report submitted. Thank you for keeping KaamSang safe.'
+              : 'Request sent! Track it in My activity.'
+            : 'Published successfully!';
+          pushToast(msg);
+          if (['listing', 'post'].includes(modal)) {
+            setTab(modal === 'listing' ? 'people' : 'work');
+            setSubmitted('');
+          }
         }
       }
     } catch (err) {
@@ -986,21 +1125,25 @@ export default function Home() {
 
   return (
     <>
-      <a href="#discover" className="skip-link visually-hidden">
-        Skip to search and kaam
-      </a>
-
-      <header className={`header top-bar ${headerHidden ? 'is-hidden' : ''}`}>
-        <div className="header-inner">
-          <div className="header-left">
-            <a className="brand" href="#top">
-              <span className="brandmark" aria-hidden="true">✳</span>
-              <span>
-                kaam<span>sang</span>
-                <small>कामसंग</small>
-              </span>
-            </a>
-
+      <AppShell
+        activeNav={tab === 'people' ? 'workers' : 'explore'}
+        title={tab === 'people' ? 'Find Workers' : 'Explore Kaam'}
+        unreadCount={unreadCount}
+        user={me}
+        headerSearch={{
+          value: query,
+          onChange: (val) => setQuery(val),
+          placeholder: tab === 'people' ? 'Search skill or KS code…' : 'Search kaam or KS code…',
+          ariaLabel: tab === 'people' ? 'Search people and skills' : 'Search kaam',
+          onSubmit: (e) => {
+            e.preventDefault();
+            setPage(1);
+            setSubmitted(query);
+            document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          },
+        }}
+        headerExtra={
+          <div className="ks-pulse-header-pills">
             <button
               type="button"
               className="location-pill"
@@ -1014,9 +1157,6 @@ export default function Home() {
               {area && <em className="location-radius-tag">{area.radiusKm || 10} km</em>}
               <ChevronDown size={14} aria-hidden="true" />
             </button>
-          </div>
-
-          <nav className="header-actions" aria-label="Primary">
             {isAdmin && (
               <button
                 type="button"
@@ -1029,278 +1169,95 @@ export default function Home() {
                 Reports
               </button>
             )}
-            {token && (
-              <>
-                <button
-                  type="button"
-                  className="icon-bell-btn"
-                  aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications & activity'}
-                  data-tip="Notifications & activity"
-                  data-tip-pos="bottom"
-                  onClick={() => router.push('/dashboard/activity')}
-                >
-                  <Bell size={16} aria-hidden="true" />
-                  {unreadCount > 0 && <span className="bell-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
-                </button>
-                <button
-                  type="button"
-                  className="header-user-pill"
-                  data-tip="Open your profile & availability"
-                  data-tip-pos="bottom"
-                  onClick={() => router.push('/dashboard/profile')}
-                >
-                  <span className="header-user-avatar" aria-hidden="true">
-                    {me?.avatar_url ? <img src={me.avatar_url} alt="" /> : userInitial}
-                  </span>
-                  <span>{userShortName}</span>
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="text-btn"
-              data-tip={token ? 'Sign out of your account' : 'Sign in to post, apply or book'}
-              data-tip-pos="bottom"
-              onClick={() => (token ? logout() : open('auth/login'))}
-            >
-              {token ? (
-                <>
-                  <LogOut size={14} aria-hidden="true" />
-                  Sign out
-                </>
-              ) : (
-                'Log in'
-              )}
-            </button>
-            <button
-              type="button"
-              className="button dark small"
-              data-tip={token ? 'Publish a new skill listing' : 'Create a free KaamSang account'}
-              data-tip-pos="bottom-left"
-              onClick={() => open(token ? 'listing' : 'auth/register')}
-            >
-              {token ? 'Add skill' : 'Get started'}
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </button>
-          </nav>
-
-          <button
-            type="button"
-            className="menu-toggle"
-            aria-label="Open navigation menu"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-drawer"
-            onClick={openMobileDrawer}
-          >
-            <Menu size={21} aria-hidden="true" />
-            {unreadCount > 0 && <span className="menu-dot" aria-hidden="true" />}
-          </button>
-        </div>
-      </header>
-
-      {/* Native top-layer swipeable mobile navigation drawer */}
-      <dialog ref={mobileDrawerRef} id="mobile-drawer" className="Drawer" aria-label="Navigation drawer">
-        <div ref={mobileScrollerRef} className="Drawer-scroller">
-          <nav ref={mobileSheetRef} className="Drawer-sheet" aria-label="Mobile navigation">
-            <div className="Drawer-head">
-              <span className="brand">
-                <span className="brandmark" aria-hidden="true">✳</span>
-                <span>
-                  kaam<span>sang</span>
-                </span>
-              </span>
-              <button
-                type="button"
-                className="Drawer-close"
-                aria-label="Close navigation menu"
-                autoFocus
-                onClick={closeMobileDrawer}
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="Drawer-links">
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobileDrawer();
-                  setAreaOpen(true);
-                }}
-              >
-                <span>
-                  <MapPin size={17} aria-hidden="true" /> Area: {areaLabel}
-                </span>
-                <ChevronDown size={15} aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobileDrawer();
-                  setTab('work');
-                  setPage(1);
-                }}
-              >
-                <span>
-                  <BriefcaseBusiness size={17} aria-hidden="true" /> Find kaam
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobileDrawer();
-                  setTab('people');
-                  setPage(1);
-                }}
-              >
-                <span>
-                  <Users size={17} aria-hidden="true" /> Find people
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobileDrawer();
-                  requireAuth('post');
-                }}
-              >
-                <span>
-                  <Plus size={17} aria-hidden="true" /> Post a kaam
-                </span>
-              </button>
-
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeMobileDrawer();
-                    setModeration(true);
-                  }}
-                >
-                  <span>
-                    <ShieldAlert size={17} aria-hidden="true" /> Moderation reports
-                  </span>
-                </button>
-              )}
-
-              {token && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMobileDrawer();
-                      router.push('/dashboard/activity');
-                    }}
-                  >
-                    <span>
-                      <Activity size={17} aria-hidden="true" /> My activity
-                    </span>
-                    {unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMobileDrawer();
-                      router.push('/dashboard/posts');
-                    }}
-                  >
-                    <span>
-                      <ClipboardList size={17} aria-hidden="true" /> My posts
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMobileDrawer();
-                      router.push('/dashboard/business');
-                    }}
-                  >
-                    <span>
-                      <Building2 size={17} aria-hidden="true" /> Business
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMobileDrawer();
-                      router.push('/dashboard/profile');
-                    }}
-                  >
-                    <span>
-                      <UserRound size={17} aria-hidden="true" /> Profile
-                    </span>
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobileDrawer();
-                  if (token) logout();
-                  else open('auth/login');
-                }}
-              >
-                <span>{token ? 'Sign out' : 'Log in'}</span>
-              </button>
-            </div>
-
-            <div className="Drawer-footer">
-              <button
-                type="button"
-                className="button dark"
-                onClick={() => {
-                  closeMobileDrawer();
-                  open(token ? 'listing' : 'auth/register');
-                }}
-              >
-                {token ? 'Add your skill' : 'Get started'}
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </nav>
-        </div>
-      </dialog>
-
-      <main id="top">
-        <section className="market-intro">
-          <div className="intro-copy">
-            <div className="intro-kicker">
-              <span className="pulse" aria-hidden="true" />
-              KAAM BHI, KAAMGAR BHI
-            </div>
-            <h1>
-              Find trusted kaam, <em>right near you.</em>
-            </h1>
-            <p>Ghar, shehar ya gaon — connect directly with local skilled workers or verified kaam opportunities.</p>
           </div>
+        }
+        onRequestAuth={(kind) => open(kind)}
+        onSignOut={logout}
+      >
+        <div id="top" className="ks-pulse-explore-wrap">
+          <section className="ks-pulse-hero-grid" aria-label="Workspace welcome">
+            <div className="ks-pulse-welcome">
+              <div className="ks-pulse-hero-copy">
+                <span className="ks-pulse-hero-label">
+                  <span aria-hidden="true" />
+                  KAAM BHI, KAAMGAR BHI · WORK &amp; TALENT
+                </span>
+                <h1>
+                  Find trusted kaam.
+                  <br />
+                  <em>Connect faster.</em>
+                </h1>
+                <p>
+                  Ghar, shehar ya gaon — discover verified local kaam, browse skilled workers with live weekly slots, and
+                  book directly without middlemen.
+                </p>
+                <div className="ks-pulse-hero-btns">
+                  <button type="button" className="ks-pulse-hero-action" onClick={() => requireAuth('post')}>
+                    <Plus size={16} aria-hidden="true" />
+                    <span>Post a kaam</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="ks-pulse-hero-ghost"
+                    onClick={() => requireAuth('listing')}
+                  >
+                    <Sparkles size={15} aria-hidden="true" />
+                    <span>Add your skill</span>
+                  </button>
+                </div>
+              </div>
 
-          <div className="quick-actions">
-            <button type="button" className="quick-action primary" onClick={() => requireAuth('post')}>
-              <span className="quick-icon" aria-hidden="true">
-                <Plus size={19} />
-              </span>
-              <span>
-                <strong>Post a kaam</strong>
-                <small>Hire nearby talent fast</small>
-              </span>
-              <ArrowUpRight size={17} aria-hidden="true" />
-            </button>
-            <button type="button" className="quick-action" onClick={() => requireAuth('listing')}>
-              <span className="quick-icon" aria-hidden="true">
-                <Sparkles size={18} />
-              </span>
-              <span>
-                <strong>Add your skill</strong>
-                <small>Get booked in your area</small>
-              </span>
-              <ArrowUpRight size={17} aria-hidden="true" />
-            </button>
-          </div>
-        </section>
+              <div className="ks-pulse-art" aria-hidden="true">
+                <div className="ks-pulse-orbit" />
+                <div className="ks-pulse-art-tile">
+                  <Layers size={48} strokeWidth={1.2} />
+                </div>
+                <span className="ks-pulse-art-chip">
+                  <BriefcaseBusiness size={20} />
+                </span>
+                <span className="ks-pulse-art-chip">
+                  <Users size={20} />
+                </span>
+                <span className="ks-pulse-art-dot" />
+              </div>
+            </div>
+
+            <aside className="ks-pulse-focus">
+              <div className="ks-pulse-focus-top">
+                <span className="ks-pulse-icon-wrap" aria-hidden="true">
+                  <MapPin size={19} />
+                </span>
+                <span>NEIGHBOURHOOD PULSE</span>
+              </div>
+              <h2>{area ? areaLabel : 'Select your area'}</h2>
+              <p>
+                {area
+                  ? `Showing verified ${tab === 'people' ? 'skilled workers' : 'kaam posts'} within ${area.radiusKm || 10} km.`
+                  : 'Set your city or map pin to unlock nearby kaam & workers.'}
+              </p>
+              <div className="ks-pulse-focus-rows">
+                <div>
+                  <span className="ks-pulse-dot" />
+                  Active results
+                  <strong>{pagination?.total ?? sortedItems.length}</strong>
+                </div>
+                <div>
+                  <span className="ks-pulse-dot accent" />
+                  View mode
+                  <strong>{tab === 'people' ? 'Find people' : 'Find kaam'}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="ks-pulse-focus-link"
+                onClick={() => setAreaOpen(true)}
+              >
+                <span>{area ? 'Adjust pin or search radius' : 'Choose your city on map'}</span>
+                <ArrowUpRight size={15} aria-hidden="true" />
+              </button>
+            </aside>
+          </section>
 
         <section className="discovery" id="discover">
           <div className="searchbox">
@@ -1384,8 +1341,8 @@ export default function Home() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   tab === 'people'
-                    ? 'Search skill, name, or KS code...'
-                    : 'Search kaam, name, KS code, or area...'
+                    ? 'Search skill, name or KS code…'
+                    : 'Search kaam, name or KS code…'
                 }
                 maxLength={100}
                 aria-label={tab === 'people' ? 'Search people' : 'Search kaam'}
@@ -1452,18 +1409,6 @@ export default function Home() {
                   </button>
                 );
               })}
-
-              {((tab === 'work' && savedKaamIds.size > 0) || (tab === 'people' && savedIds.size > 0)) && (
-                <button
-                  type="button"
-                  className={`quick-pill saved-pill ${savedOnly ? 'is-active' : ''}`}
-                  aria-pressed={savedOnly}
-                  onClick={() => setSavedOnly((v) => !v)}
-                >
-                  <Heart size={13} fill={savedOnly ? 'currentColor' : 'none'} aria-hidden="true" />
-                  Saved ({tab === 'people' ? savedIds.size : savedKaamIds.size})
-                </button>
-              )}
             </div>
 
             <div className="search-subrow">
@@ -1480,6 +1425,18 @@ export default function Home() {
                   {advancedFilterCount > 0 && <em className="filter-count-dot">{advancedFilterCount}</em>}
                   <ChevronDown size={14} aria-hidden="true" className={filtersExpanded ? 'rotated' : ''} />
                 </button>
+
+                {((tab === 'work' && savedKaamIds.size > 0) || (tab === 'people' && savedIds.size > 0)) && (
+                  <button
+                    type="button"
+                    className={`quick-pill saved-pill ${savedOnly ? 'is-active' : ''}`}
+                    aria-pressed={savedOnly}
+                    onClick={() => setSavedOnly((v) => !v)}
+                  >
+                    <Heart size={13} fill={savedOnly ? 'currentColor' : 'none'} aria-hidden="true" />
+                    Saved ({tab === 'people' ? savedIds.size : savedKaamIds.size})
+                  </button>
+                )}
 
                 {(activeFilterChips.length > 0 || sortBy !== 'default') && (
                   <button type="button" className="reset-filters-btn" onClick={resetAllFilters}>
@@ -1746,30 +1703,6 @@ export default function Home() {
                   ]}
                 />
               </div>
-
-              <div className="view-toggle" role="group" aria-label="Layout density">
-                <button
-                  type="button"
-                  className={viewMode === 'grid' ? 'is-active' : ''}
-                  aria-label="Grid view"
-                  data-tip="Grid view"
-                  aria-pressed={viewMode === 'grid'}
-                  onClick={() => setViewMode('grid')}
-                >
-                  <LayoutGrid size={16} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={viewMode === 'list' ? 'is-active' : ''}
-                  aria-label="Compact list view"
-                  data-tip="Compact list view"
-                  data-tip-pos="left"
-                  aria-pressed={viewMode === 'list'}
-                  onClick={() => setViewMode('list')}
-                >
-                  <List size={16} aria-hidden="true" />
-                </button>
-              </div>
             </div>
           </div>
 
@@ -1796,7 +1729,7 @@ export default function Home() {
               <span>Start the API server or check your connection, then try again.</span>
             </div>
           ) : loading ? (
-            <div className={`cards ${viewMode === 'list' ? 'cards-list' : ''}`} aria-busy="true" aria-label="Loading results">
+            <div className="cards cards-list" aria-busy="true" aria-label="Loading results">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div className="card skeleton-card" key={n}>
                   <div className="skeleton-row">
@@ -1847,7 +1780,7 @@ export default function Home() {
               </div>
             </div>
           ) : (
-            <div className={`cards ${viewMode === 'list' ? 'cards-list' : ''}`}>
+            <div className="cards cards-list">
               {sortedItems.map((item, index) => {
                 const isSaved = tab === 'people' ? savedIds.has(item.id) : savedKaamIds.has(item.id);
                 const isUnavailable = isItemUnavailable(item);
@@ -1861,9 +1794,28 @@ export default function Home() {
                   ? amount.toLocaleString('en-IN')
                   : String(item.rate ?? item.budget ?? '');
                 const postedAgo = formatRelativeTime(item.created_at);
+                const profileHref = !item.is_demo && (item.provider_code || item.hirer_code || item.user_id)
+                  ? `/u/${encodeURIComponent(item.provider_code || item.hirer_code || item.user_id)}`
+                  : '';
+                const itemHref = !item.is_demo && item.id
+                  ? tab === 'people'
+                    ? `/skill/${encodeURIComponent(item.id)}`
+                    : `/kaam/${encodeURIComponent(item.id)}`
+                  : '';
+                const displayName = item.provider_name || item.hirer_name || '?';
+                const avatarSrc = item.provider_avatar || item.hirer_avatar || '';
+                const portraitVisual = (
+                  <ProfilePhoto
+                    src={avatarSrc}
+                    name={displayName}
+                    status={item.availability_status}
+                  />
+                );
                 return (
                   <article
-                    className={`card marketplace-card ${index >= 6 ? 'deferred-card' : ''} ${
+                    className={`card marketplace-card ${
+                      tab === 'work' ? 'is-kaam-card' : 'is-worker-card'
+                    } ${index >= 6 ? 'deferred-card' : ''} ${
                       isUnavailable ? 'worker-outside' : ''
                     }`}
                     style={{ '--card-i': index % 8 }}
@@ -1871,31 +1823,64 @@ export default function Home() {
                   >
                     <div className="card-head">
                       <div className="card-identity">
-                        <div className="avatar" aria-hidden="true">
-                          {item.provider_avatar || item.hirer_avatar ? (
-                            <img src={item.provider_avatar || item.hirer_avatar} alt="" />
+                        <div className="card-media-col">
+                          {profileHref ? (
+                            <Link
+                              href={profileHref}
+                              prefetch={false}
+                              className={`card-profile-visual ${
+                                item.availability_status === 'available_now' ? 'is-online' : ''
+                              }`}
+                              aria-label={`View ${displayName} profile`}
+                            >
+                              {portraitVisual}
+                            </Link>
                           ) : (
-                            (item.provider_name || item.hirer_name || '?').charAt(0).toUpperCase()
+                            <div
+                              className={`card-profile-visual ${
+                                item.availability_status === 'available_now' ? 'is-online' : ''
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {portraitVisual}
+                            </div>
                           )}
                         </div>
                         <div className="identity-name">
-                          <strong>{item.provider_name || item.hirer_name}</strong>
-                          <span>
-                            {tab === 'work' ? 'Hiring' : 'Skill provider'}
-                            {(item.provider_code || item.hirer_code)
-                              ? ` · ${item.provider_code || item.hirer_code}`
-                              : ''}
-                          </span>
-                          <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
-                            <i aria-hidden="true" />
-                            {item.availability_status === 'available_now'
-                              ? 'Available now'
-                              : item.availability_status === 'unavailable'
-                              ? 'Unavailable'
-                              : item.availability_status === 'outside_schedule'
-                              ? 'Outside hours'
-                              : 'Schedule open'}
-                          </span>
+                          <div className="identity-title-row">
+                            {profileHref ? (
+                              <strong>
+                                <Link href={profileHref} prefetch={false} className="identity-profile-link">
+                                  {displayName}
+                                </Link>
+                              </strong>
+                            ) : (
+                              <strong>{displayName}</strong>
+                            )}
+                            {(item.provider_code || item.hirer_code) && (
+                              <span className="ks-card-code">{item.provider_code || item.hirer_code}</span>
+                            )}
+                          </div>
+                          <div className="identity-sub-row">
+                            <span className={`ks-role-chip ${tab === 'work' ? 'is-kaam' : 'is-worker'}`}>
+                              {tab === 'work' ? (
+                                <BriefcaseBusiness size={11} aria-hidden="true" />
+                              ) : (
+                                <Sparkles size={11} aria-hidden="true" />
+                              )}
+                              {tab === 'work' ? 'Hiring Kaam' : 'Skilled Pro'}
+                            </span>
+                            <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
+                              <i aria-hidden="true" />
+                              {item.availability_status === 'available_now'
+                                ? 'Available now'
+                                : item.availability_status === 'unavailable'
+                                ? 'Unavailable'
+                                : item.availability_status === 'outside_schedule'
+                                ? 'Outside hours'
+                                : 'Schedule open'}
+                            </span>
+                          </div>
                         </div>
                       </div>
                       <div className="card-tags">
@@ -1907,9 +1892,15 @@ export default function Home() {
 
                     <div className="card-main-copy">
                       <h3>
-                        <button type="button" className="card-title-btn" onClick={() => openDetails(item)}>
-                          {item.title}
-                        </button>
+                        {itemHref ? (
+                          <Link href={itemHref} prefetch={false} className="card-title-btn">
+                            {item.title}
+                          </Link>
+                        ) : (
+                          <button type="button" className="card-title-btn" onClick={() => openDetails(item)}>
+                            {item.title}
+                          </button>
+                        )}
                       </h3>
                       <p>{item.description}</p>
 
@@ -1923,13 +1914,13 @@ export default function Home() {
                           {item.rate_type || item.work_type}
                         </span>
                         {tab === 'people' && Number.isFinite(item.provider_experience_years) && (
-                          <span>
+                          <span className="is-accent-chip">
                             <Award size={13} aria-hidden="true" />
                             {item.provider_experience_years} yrs exp
                           </span>
                         )}
                         {tab === 'work' && Number(item.headcount) > 1 && (
-                          <span>
+                          <span className="is-accent-chip">
                             <Users size={13} aria-hidden="true" />
                             {item.headcount} needed
                           </span>
@@ -1939,12 +1930,14 @@ export default function Home() {
 
                     <div className="card-side-col">
                       <div className="card-bottom">
-                        <div>
-                          <small>{tab === 'work' ? 'BUDGET' : 'STARTING AT'}</small>
-                          <strong>₹{formattedAmount}</strong>
-                          <small> / {item.rate_type || item.work_type}</small>
+                        <div className="card-price-stack">
+                          <small>{tab === 'work' ? 'KAAM BUDGET' : 'STARTING RATE'}</small>
+                          <div className="card-price-val">
+                            <strong>₹{formattedAmount}</strong>
+                            <span>/ {item.rate_type || item.work_type}</span>
+                          </div>
                         </div>
-                        {!isUnavailable && item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) && (
+                        {!isUnavailable && item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) ? (
                           <a
                             className="card-call-pill"
                             data-tip="Call directly with your phone app"
@@ -1953,7 +1946,17 @@ export default function Home() {
                             <Phone size={13} aria-hidden="true" />
                             Call
                           </a>
-                        )}
+                        ) : profileHref ? (
+                          <Link
+                            href={profileHref}
+                            prefetch={false}
+                            className="card-profile-pill"
+                            data-tip="View public profile & weekly slots"
+                          >
+                            Profile
+                            <ArrowUpRight size={13} aria-hidden="true" />
+                          </Link>
+                        ) : null}
                       </div>
 
                       <div className="card-actions">
@@ -2038,6 +2041,24 @@ export default function Home() {
                         <CardMenu
                           label="More actions"
                           items={[
+                            ...(itemHref
+                              ? [
+                                  {
+                                    label: tab === 'people' ? 'Open skill page' : 'Open kaam page',
+                                    Icon: ArrowUpRight,
+                                    onClick: () => router.push(itemHref),
+                                  },
+                                ]
+                              : []),
+                            ...(profileHref
+                              ? [
+                                  {
+                                    label: 'View public profile',
+                                    Icon: UserRound,
+                                    onClick: () => router.push(profileHref),
+                                  },
+                                ]
+                              : []),
                             {
                               label: 'Share',
                               Icon: Share2,
@@ -2162,31 +2183,8 @@ export default function Home() {
             </div>
           </div>
         </section>
-      </main>
-
-      <footer>
-        <a className="brand" href="#top">
-          <span className="brandmark" aria-hidden="true">✳</span>
-          <span>
-            kaam<span>sang</span>
-          </span>
-        </a>
-        <p>Kaam Bhi, Kaamgar Bhi.</p>
-        <span>Made for every skill &amp; every opportunity.</span>
-      </footer>
-
-      <GlassNav
-        active="explore"
-        unreadCount={unreadCount}
-        onNavigate={(item) => {
-          if (item.key !== 'explore' && !token) {
-            setPendingRoute(item.href);
-            open('auth/login');
-            return false;
-          }
-          return true;
-        }}
-      />
+      </div>
+      </AppShell>
 
       {/* Floating Back-to-Top button on long scroll */}
       {showTopBtn && (
@@ -2218,85 +2216,37 @@ export default function Home() {
         </div>
       )}
 
-      {/* Smooth Slide-over Location Map Drawer (Native top-layer <dialog>) */}
+      {/* Full-Screen Interactive Location Studio (Native top-layer <dialog>) */}
       <dialog
         ref={areaDialogRef}
         closedby="any"
-        className="area-drawer-dialog"
+        className="area-drawer-dialog is-fullscreen"
         aria-labelledby="area-title"
         aria-describedby="area-description"
       >
-        <aside className="area-drawer area-dialog">
-          <div className="area-drawer-header">
-            <div className="area-drawer-icon" aria-hidden="true">
-              <MapPin size={20} />
-            </div>
-            <div>
-              <span>YOUR LOCATION</span>
-              <strong>Find kaam nearby</strong>
-            </div>
-            <button
-              type="button"
-              className="area-drawer-close"
-              aria-label="Close location panel"
-              data-tip="Close (Esc)"
-              data-tip-pos="left"
-              onClick={() => closeDialogWithAnimation(areaDialogRef.current)}
-            >
-              <X size={19} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="area-drawer-content">
-            <div className="area-drawer-kicker">
-              <span aria-hidden="true" /> YOUR NEIGHBOURHOOD
-            </div>
-            <h1 id="area-title">
-              Choose your area<span>.</span>
-            </h1>
-            <p id="area-description">Tap or drag the map pin, search a place, or choose a city to preview your radius.</p>
-
-            {areaOpen && (
-              <LocationMap
-                value={areaDraft}
-                radiusKm={areaDraft.radiusKm || 10}
-                onChange={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
-                onLocate={(point) => {
-                  setAreaDraft((current) => ({ ...current, ...point }));
-                }}
-              />
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
+        <section className="area-drawer area-dialog">
+          {areaOpen && (
+            <LocationMap
+              fullScreen
+              value={areaDraft}
+              radiusKm={areaDraft.radiusKm || 10}
+              onChange={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
+              onLocate={(point) => setAreaDraft((current) => ({ ...current, ...point }))}
+              onRadiusChange={(km) => setAreaDraft((current) => ({ ...current, radiusKm: Number(km) }))}
+              onClose={() => closeDialogWithAnimation(areaDialogRef.current)}
+              onConfirm={() => {
                 if (Number.isFinite(areaDraft.lat) && Number.isFinite(areaDraft.lng)) {
                   applyArea(areaDraft, true);
-                  pushToast(`Area updated to ${[areaDraft.locality, areaDraft.city].filter(Boolean).join(', ') || 'map pin'} (${areaDraft.radiusKm || 10} km).`);
+                  pushToast(
+                    `Area updated to ${[areaDraft.locality, areaDraft.city].filter(Boolean).join(', ') || 'map pin'} (${
+                      areaDraft.radiusKm || 10
+                    } km).`
+                  );
                 }
               }}
-            >
-              <label>
-                Search radius
-                <Select
-                  label="Search radius"
-                  value={String(areaDraft.radiusKm || 10)}
-                  onChange={(value) => setAreaDraft((current) => ({ ...current, radiusKm: Number(value) }))}
-                  options={[5, 10, 25, 50, 100].map((n) => ({ value: String(n), label: `Within ${n} km` }))}
-                />
-              </label>
-
-              <button
-                type="submit"
-                disabled={!Number.isFinite(areaDraft.lat) || !Number.isFinite(areaDraft.lng)}
-                className="button dark"
-              >
-                Show work near this pin
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </form>
-          </div>
-        </aside>
+            />
+          )}
+        </section>
       </dialog>
 
       {/* Listing / Work Post Detail Modal */}
@@ -2368,6 +2318,24 @@ export default function Home() {
                 <Share2 size={13} aria-hidden="true" />
                 Share
               </button>
+              {!detailItem.is_demo && detailItem.id && (
+                <Link
+                  href={tab === 'people' ? `/skill/${encodeURIComponent(detailItem.id)}` : `/kaam/${encodeURIComponent(detailItem.id)}`}
+                  className="detail-share-chip"
+                >
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                  Full Page
+                </Link>
+              )}
+              {!detailItem.is_demo && (detailItem.provider_code || detailItem.hirer_code || detailItem.user_id) && (
+                <Link
+                  href={`/u/${encodeURIComponent(detailItem.provider_code || detailItem.hirer_code || detailItem.user_id)}`}
+                  className="detail-share-chip"
+                >
+                  <UserRound size={13} aria-hidden="true" />
+                  Public Profile
+                </Link>
+              )}
             </div>
 
             <p className="detail-desc">{detailItem.description}</p>
@@ -2512,14 +2480,18 @@ export default function Home() {
         open={Boolean(modal)}
         onClose={() => {
           setModal('');
+          setBookingReceipt(null);
+          pendingPaymentRef.current = null;
           setPendingAction('');
           setPendingRoute('');
           setFormError('');
         }}
-        eyebrow="LET’S GET STARTED"
-        title={modalTitle}
+        eyebrow={bookingReceipt ? 'PAYMENT CONFIRMED' : 'LET’S GET STARTED'}
+        title={bookingReceipt ? 'Booking & payment confirmed' : modalTitle}
         className={
-          ['booking', 'booking-work'].includes(modal)
+          modal.startsWith('auth/')
+            ? 'auth-dialog'
+            : ['booking', 'booking-work'].includes(modal)
             ? 'booking-dialog'
             : ['listing', 'post'].includes(modal)
             ? 'wide-form-dialog'
@@ -2527,10 +2499,77 @@ export default function Home() {
         }
         idPrefix="action-modal"
       >
-        {modal && (
+        {bookingReceipt ? (
+          <div className="booking-receipt-done">
+            <div className="booking-receipt-icon" aria-hidden="true">
+              <Check size={24} />
+            </div>
+            <h3>{bookingReceipt.title}</h3>
+            <p className="booking-receipt-sub">
+              {bookingReceipt.location ? `${bookingReceipt.location} · ` : ''}Receipt{' '}
+              <strong>{bookingReceipt.receiptNo || 'Confirmed'}</strong>
+            </p>
+            <div className="payment-summary-strip">
+              <div>
+                <span>Paid Now</span>
+                <strong>₹{Number(bookingReceipt.paidNow || 0).toLocaleString('en-IN')}</strong>
+              </div>
+              <div>
+                <span>Balance Due After Work</span>
+                <span>
+                  {bookingReceipt.balanceLater > 0
+                    ? `₹${Number(bookingReceipt.balanceLater).toLocaleString('en-IN')}`
+                    : '₹0 (Settled in Advance)'}
+                </span>
+              </div>
+            </div>
+            <div className="booking-pay-actions">
+              <Link
+                href="/dashboard/activity"
+                className="button outline"
+                onClick={() => {
+                  setModal('');
+                  setBookingReceipt(null);
+                }}
+              >
+                <Activity size={15} aria-hidden="true" /> Track in Activity
+              </Link>
+              <button
+                type="button"
+                className="button dark"
+                onClick={() => {
+                  setModal('');
+                  setBookingReceipt(null);
+                }}
+              >
+                Done
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ) : modal && modal.startsWith('auth/') ? (
+          <AuthShowcase
+            compact
+            initialMode={modal === 'auth/register' ? 'register' : 'login'}
+            onModeChange={(nextMode) => setModal(nextMode === 'register' ? 'auth/register' : 'auth/login')}
+            onSuccess={(data) => {
+              setToken(data.accessToken);
+              const nextAction = pendingAction;
+              const nextRoute = pendingRoute;
+              setPendingAction('');
+              setPendingRoute('');
+              setModal(nextAction || '');
+              pushToast('Welcome back! You are signed in.');
+              if (!nextAction && nextRoute) {
+                router.push(nextRoute);
+              }
+            }}
+          />
+        ) : modal ? (
           <ActionModalForm
             key={modal}
             modal={modal}
+            selectedItem={selected}
             area={area}
             areaLabel={areaLabel}
             me={me}
@@ -2540,20 +2579,7 @@ export default function Home() {
             formError={formError}
             onSubmitPayload={submitModalPayload}
           />
-        )}
-
-        {modal.startsWith('auth/') && (
-          <button
-            type="button"
-            className="switch"
-            onClick={() => {
-              setModal(modal === 'auth/login' ? 'auth/register' : 'auth/login');
-              setFormError('');
-            }}
-          >
-            {modal === 'auth/login' ? 'New here? Create an account' : 'Already have an account? Log in'}
-          </button>
-        )}
+        ) : null}
       </ModalDialog>
     </>
   );

@@ -6,7 +6,7 @@ import DashboardShell from './dashboard-shell';
 import DateTimeField from './date-time-field';
 import ModalDialog from './ui-dialog';
 import Link from 'next/link';
-import { Bell, CalendarCheck, CheckCheck, Clock, Compass, History, MessageSquare, Search, Send, Star, Users } from 'lucide-react';
+import { Bell, CalendarCheck, CheckCheck, Clock, Compass, CreditCard, History, MessageSquare, Search, Send, ShieldCheck, Star, Users } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -26,6 +26,10 @@ export default function Activity({ token }) {
   const [cancellation, setCancellation] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [payments, setPayments] = useState([]);
+  const [settleTarget, setSettleTarget] = useState(null);
+  const [settleMethod, setSettleMethod] = useState('upi');
+  const [settleRef, setSettleRef] = useState('');
 
   async function call(path, method = 'GET', body) {
     const r = await apiFetch(base + path, {
@@ -43,10 +47,16 @@ export default function Activity({ token }) {
 
   async function refresh() {
     try {
-      const [a, m, n] = await Promise.all([call('/activity'), call('/me'), call('/notifications')]);
+      const [a, m, n, p] = await Promise.all([
+        call('/activity'),
+        call('/me'),
+        call('/notifications'),
+        call('/payments').catch(() => ({ data: [] })),
+      ]);
       setData(a);
       setMe(m);
       setNotifications(n.data || []);
+      setPayments(p.data || []);
       setError('');
     } catch (e) {
       setError(friendlyError(e));
@@ -264,7 +274,7 @@ export default function Activity({ token }) {
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search by name, KS code, or keyword..."
+          placeholder="Search name, KS code…"
           aria-label="Search activity by name, member code, or keyword"
         />
       </div>
@@ -275,6 +285,7 @@ export default function Activity({ token }) {
           ['bookings', 'Bookings', data?.bookings.length ?? 0],
           ['applications', 'Applications', data?.applications.length ?? 0],
           ['contacts', 'Contacts', data?.contacts.length ?? 0],
+          ['payments', 'Payments', payments.length],
           ['notifications', 'Alerts', unreadCount || notifications.length],
         ].map(([key, label, count]) => (
           <button
@@ -374,6 +385,25 @@ export default function Activity({ token }) {
                       )}
                       <small className="row-meta-line">
                         <span className={`status-pill status-${x.status}`}>{x.status.replaceAll('_', ' ')}</span>
+                        {x.payment_status && (
+                          <span
+                            className={`pay-pill ${
+                              x.payment_status === 'advance_paid' || x.payment_status === 'settled_full'
+                                ? 'is-settled'
+                                : 'is-fee'
+                            }`}
+                          >
+                            <ShieldCheck size={11} aria-hidden="true" />
+                            {x.payment_status === 'advance_paid'
+                              ? `Advance Paid (₹${Number(x.amount_paid || 0).toLocaleString('en-IN')})`
+                              : x.payment_status === 'settled_full'
+                              ? `Settled Full (₹${Number(x.amount_paid || 0).toLocaleString('en-IN')})`
+                              : `Fee Paid ₹${Number(x.platform_fee || 0).toLocaleString('en-IN')} · Due ₹${Number(
+                                  x.balance_due || 0
+                                ).toLocaleString('en-IN')}`}
+                          </span>
+                        )}
+                        {x.receipt_no && <span> · {x.receipt_no}</span>}
                         {x.post_id && <span> · Work assignment</span>}
                         {x.agreed_amount !== undefined && <span> · Agreed ₹{x.agreed_amount}</span>}
                         <span> · Negotiation: {x.allow_negotiation === false ? 'Locked' : 'Allowed'}</span>
@@ -479,6 +509,22 @@ export default function Activity({ token }) {
                           <Star size={13} aria-hidden="true" /> Review
                         </button>
                       )}
+                      {Number(x.balance_due) > 0 &&
+                        (x.requested_by === x.worker_id ? x.worker_id : x.customer_id) === me?.id &&
+                        ['requested', 'negotiating', 'confirmed', 'in_progress', 'completed'].includes(x.status) && (
+                          <button
+                            type="button"
+                            className="btn-primary-sm"
+                            onClick={() => {
+                              setSettleMethod('upi');
+                              setSettleRef('');
+                              setSettleTarget(x);
+                            }}
+                          >
+                            <CreditCard size={13} aria-hidden="true" /> Pay balance ₹
+                            {Number(x.balance_due).toLocaleString('en-IN')}
+                          </button>
+                        )}
                       {['requested', 'negotiating', 'confirmed'].includes(x.status) && (
                         <button type="button" onClick={() => setCancellation({ id: x.id, reason: '' })}>
                           Cancel
@@ -647,8 +693,103 @@ export default function Activity({ token }) {
               )}
             </section>
           )}
+          {showSection('payments') && (
+            <section className="activity-section">
+              <h3>
+                <CreditCard size={16} aria-hidden="true" /> Payment receipts
+              </h3>
+              {payments.length === 0 ? (
+                <p className="activity-empty">No payment receipts yet.</p>
+              ) : (
+                payments.map((p) => (
+                  <div className="activity-row" key={p.id}>
+                    <div className="row-main">
+                      <p className="row-title">
+                        {p.receipt_no} · {p.target_title || 'Booking payment'}
+                      </p>
+                      <small>
+                        <span className={`pay-pill ${p.balance_due === 0 ? 'is-settled' : 'is-fee'}`}>
+                          {p.payment_mode === 'full_advance'
+                            ? 'Full Advance'
+                            : p.payment_mode === 'balance_settlement'
+                            ? 'Balance Settled'
+                            : 'Platform Fee Paid'}
+                        </span>
+                        <span>
+                          {' '}
+                          · Paid ₹{Number(p.amount_paid_now || 0).toLocaleString('en-IN')} via{' '}
+                          {String(p.payment_method || 'upi').toUpperCase()}
+                        </span>
+                        {Number(p.balance_due) > 0 && (
+                          <span> · Due later ₹{Number(p.balance_due).toLocaleString('en-IN')}</span>
+                        )}
+                      </small>
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
         </>
       )}
+
+      <ModalDialog
+        open={Boolean(settleTarget)}
+        onClose={() => setSettleTarget(null)}
+        eyebrow="SETTLE BALANCE"
+        title="Pay remaining booking balance"
+        idPrefix="settle-modal"
+      >
+        {settleTarget && (
+          <form
+            className="manage-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSaving(true);
+              try {
+                await call(`/bookings/${settleTarget.id}/settle-balance`, 'POST', {
+                  paymentMethod: settleMethod,
+                  paymentAccount: settleRef.trim(),
+                });
+                setSettleTarget(null);
+                await refresh();
+              } catch (err) {
+                setError(friendlyError(err));
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            <p className="activity-empty">
+              Remaining service balance: <strong>₹{Number(settleTarget.balance_due || 0).toLocaleString('en-IN')}</strong>
+            </p>
+            <Select
+              showLabel
+              label="Payment method"
+              value={settleMethod}
+              onChange={setSettleMethod}
+              options={[
+                { value: 'upi', label: 'UPI (GPay / PhonePe / Paytm)' },
+                { value: 'card', label: 'Debit / Credit Card' },
+                { value: 'netbanking', label: 'NetBanking' },
+                { value: 'wallet', label: 'Wallet' },
+              ]}
+            />
+            <label>
+              <span>Reference / UPI ID (optional)</span>
+              <input
+                maxLength={80}
+                placeholder="e.g. vijay@upi"
+                value={settleRef}
+                onChange={(e) => setSettleRef(e.target.value)}
+              />
+            </label>
+            <button disabled={saving} type="submit" className="button dark">
+              {saving ? 'Processing…' : `Pay ₹${Number(settleTarget.balance_due || 0).toLocaleString('en-IN')} now`}
+            </button>
+          </form>
+        )}
+      </ModalDialog>
 
       {/* Modal: Booking History Timeline */}
       <ModalDialog

@@ -18,11 +18,13 @@ import {
   CalendarCheck,
   CheckCheck,
   Copy,
+  CreditCard,
   History,
   MessageSquare,
   Phone,
   Search,
   Send,
+  ShieldCheck,
   Star,
   Users,
   X,
@@ -70,6 +72,7 @@ export default function ActivityScreen({ navigation }) {
   const { horizontalPad } = useResponsive();
   const [data, setData] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
@@ -84,21 +87,26 @@ export default function ActivityScreen({ navigation }) {
   const [offerModal, setOfferModal] = useState(null);
   const [reviewModal, setReviewModal] = useState(null);
   const [cancelModal, setCancelModal] = useState(null);
+  const [settleModal, setSettleModal] = useState(null);
+  const [settling, setSettling] = useState(false);
 
   const loadActivity = useCallback(async () => {
     if (!token) {
       setData(null);
       setNotifications([]);
+      setPayments([]);
       return;
     }
     setLoading(true);
     try {
-      const [act, notif] = await Promise.all([
+      const [act, notif, pay] = await Promise.all([
         apiRequest('/activity', { auth: true }),
         apiRequest('/notifications', { auth: true }),
+        apiRequest('/payments', { auth: true }).catch(() => ({ data: [] })),
       ]);
       setData(act);
       setNotifications(notif.data || []);
+      setPayments(pay.data || []);
       refreshUnreadCount();
     } catch (err) {
       showToast(friendlyError(err), 'error');
@@ -201,6 +209,32 @@ export default function ActivityScreen({ navigation }) {
     () => notifications.filter((n) => match(n.type, ALERT_LABELS[n.type], n.sms_status)),
     [notifications, qNorm]
   );
+  const filteredPayments = useMemo(
+    () => payments.filter((p) => match(p.receipt_no, p.target_title, p.payment_method, p.payment_mode, p.status)),
+    [payments, qNorm]
+  );
+
+  async function submitSettleBalance() {
+    if (!settleModal || settling) return;
+    setSettling(true);
+    try {
+      await apiRequest(`/bookings/${settleModal.id}/settle-balance`, {
+        method: 'POST',
+        auth: true,
+        body: {
+          paymentMethod: settleModal.method,
+          paymentAccount: settleModal.account,
+        },
+      });
+      showToast(`Settled ₹${settleModal.balance} in full.`);
+      setSettleModal(null);
+      await loadActivity();
+    } catch (err) {
+      showToast(friendlyError(err), 'error');
+    } finally {
+      setSettling(false);
+    }
+  }
 
   const unreadNotifs = notifications.filter((n) => !n.read).length;
 
@@ -272,6 +306,7 @@ export default function ActivityScreen({ navigation }) {
             {[
               ['all', 'All'],
               ['bookings', `Bookings (${filteredBookings.length})`],
+              ['payments', `Payments (${filteredPayments.length})`],
               ['applications', `Applications (${filteredApps.length})`],
               ['contacts', `Contacts (${filteredContacts.length})`],
               ['alerts', `Alerts (${filteredNotifs.length})`],
@@ -386,6 +421,44 @@ export default function ActivityScreen({ navigation }) {
                           )}
                           {!!x.description && <Text style={styles.rowDesc}>{x.description}</Text>}
                           {!!x.location && <Text style={styles.rowMeta}>Location: {x.location}</Text>}
+                          {!!x.payment_status && (
+                            <View style={styles.payStrip}>
+                              <View
+                                style={[
+                                  styles.payBadge,
+                                  (x.payment_status === 'advance_paid' || x.payment_status === 'settled_full')
+                                    ? styles.payBadgeFull
+                                    : styles.payBadgeFee,
+                                ]}
+                              >
+                                <ShieldCheck
+                                  size={12}
+                                  color={
+                                    (x.payment_status === 'advance_paid' || x.payment_status === 'settled_full')
+                                      ? COLORS.greenText
+                                      : '#92400e'
+                                  }
+                                />
+                                <Text
+                                  style={[
+                                    styles.payBadgeText,
+                                    (x.payment_status === 'advance_paid' || x.payment_status === 'settled_full')
+                                      ? styles.payBadgeTextFull
+                                      : styles.payBadgeTextFee,
+                                  ]}
+                                >
+                                  {x.payment_status === 'advance_paid'
+                                    ? `Advance paid ₹${x.amount_paid || 0}`
+                                    : x.payment_status === 'settled_full'
+                                    ? `Paid in full ₹${x.amount_paid || 0}`
+                                    : `Fee paid ₹${x.amount_paid || x.platform_fee || 0} · Balance ₹${x.balance_due || 0}`}
+                                </Text>
+                              </View>
+                              {!!x.receipt_no && (
+                                <Text style={styles.receiptMeta}>Receipt {x.receipt_no}</Text>
+                              )}
+                            </View>
+                          )}
                           {!!x.agreed_amount && (
                             <Text style={styles.offerCallout}>Agreed amount: ₹{x.agreed_amount}</Text>
                           )}
@@ -484,6 +557,25 @@ export default function ActivityScreen({ navigation }) {
                                 style={styles.smallPrimaryBtn}
                               >
                                 <Text style={styles.smallPrimaryText}>Complete</Text>
+                              </Pressable>
+                            )}
+                            {(x.requested_by === x.worker_id ? x.worker_id : x.customer_id) === me?.id &&
+                              Number(x.balance_due) > 0 &&
+                              ['requested', 'negotiating', 'confirmed', 'in_progress', 'completed'].includes(x.status) && (
+                              <Pressable
+                                onPress={() =>
+                                  setSettleModal({
+                                    id: x.id,
+                                    title: x.counterparty_name || x.description || 'Booking',
+                                    balance: Number(x.balance_due),
+                                    method: 'upi',
+                                    account: '',
+                                  })
+                                }
+                                style={[styles.smallBtn, styles.payBalanceBtn]}
+                              >
+                                <CreditCard size={12} color={COLORS.greenText} />
+                                <Text style={styles.payBalanceBtnText}>Pay balance ₹{x.balance_due}</Text>
                               </Pressable>
                             )}
                             {x.status === 'completed' && (
@@ -654,6 +746,44 @@ export default function ActivityScreen({ navigation }) {
                               </Pressable>
                             )}
                           </View>
+                        </View>
+                      );
+                    })
+                  )}
+                </View>
+              )}
+
+              {(activeTab === 'all' || activeTab === 'payments') && (
+                <View style={styles.section}>
+                  <View style={styles.sectionTitleRow}>
+                    <CreditCard size={16} color={COLORS.accent} />
+                    <Text style={styles.sectionTitle}>Payment receipts ({filteredPayments.length})</Text>
+                  </View>
+                  {filteredPayments.length === 0 ? (
+                    <Text style={styles.emptySmall}>No booking payments yet.</Text>
+                  ) : (
+                    filteredPayments.map((p) => {
+                      const isFull = p.payment_mode === 'full_advance' || Number(p.balance_due) === 0;
+                      return (
+                        <View key={p.id} style={styles.rowCard}>
+                          <View style={styles.rowTop}>
+                            <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>
+                              {p.target_title || 'KaamSang Booking'}
+                            </Text>
+                            <View style={[styles.payBadge, isFull ? styles.payBadgeFull : styles.payBadgeFee]}>
+                              <Text style={[styles.payBadgeText, isFull ? styles.payBadgeTextFull : styles.payBadgeTextFee]}>
+                                ₹{p.amount_paid_now}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={styles.rowMeta}>
+                            {p.receipt_no} · {p.payment_method} ·{' '}
+                            {p.payment_mode === 'full_advance' ? 'Full Advance' : 'Platform Fee'}
+                            {Number(p.balance_due) > 0 ? ` · Balance due ₹${p.balance_due}` : ' · ₹0 due'}
+                          </Text>
+                          {!!p.created_at && (
+                            <Text style={styles.timeTiny}>{formatTimeAgo(p.created_at)}</Text>
+                          )}
                         </View>
                       );
                     })
@@ -876,6 +1006,60 @@ export default function ActivityScreen({ navigation }) {
               style={[styles.primaryBtn, { backgroundColor: '#9f1239' }]}
             >
               <Text style={styles.primaryBtnText}>Confirm cancellation</Text>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Settle Balance Modal */}
+      <Modal visible={Boolean(settleModal)} animationType="slide" transparent onRequestClose={() => setSettleModal(null)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.handle} />
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle}>Settle Balance</Text>
+              <Pressable onPress={() => setSettleModal(null)} style={styles.closeIconBtn}>
+                <X size={18} color={COLORS.ink} />
+              </Pressable>
+            </View>
+            <Text style={styles.rowMeta}>
+              Pay remaining ₹{settleModal?.balance || 0} for {settleModal?.title || 'this booking'}.
+            </Text>
+            <Text style={[styles.starPrompt, { marginTop: 10 }]}>Payment method</Text>
+            <View style={styles.methodRow}>
+              {[
+                ['upi', 'UPI'],
+                ['card', 'Card'],
+                ['netbanking', 'Bank'],
+                ['wallet', 'Wallet'],
+              ].map(([mVal, mLabel]) => {
+                const active = settleModal?.method === mVal;
+                return (
+                  <Pressable
+                    key={mVal}
+                    onPress={() => setSettleModal((p) => ({ ...p, method: mVal }))}
+                    style={[styles.methodChip, active && styles.methodChipActive]}
+                  >
+                    <Text style={[styles.methodChipText, active && styles.methodChipTextActive]}>{mLabel}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextInput
+              value={settleModal?.account || ''}
+              onChangeText={(v) => setSettleModal((p) => ({ ...p, account: v }))}
+              placeholder="UPI ID / Last 4 digits (optional)"
+              placeholderTextColor={COLORS.mutedLight}
+              style={styles.input}
+            />
+            <Pressable
+              onPress={submitSettleBalance}
+              disabled={settling}
+              style={[styles.primaryBtn, settling && { opacity: 0.7 }]}
+            >
+              <Text style={styles.primaryBtnText}>
+                {settling ? 'Processing...' : `Pay remaining ₹${settleModal?.balance || 0}`}
+              </Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -1134,5 +1318,79 @@ const styles = StyleSheet.create({
   },
   starBtn: {
     padding: 4,
+  },
+  payStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  payBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  payBadgeFull: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+  },
+  payBadgeFee: {
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+  },
+  payBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  payBadgeTextFull: {
+    color: COLORS.greenText,
+  },
+  payBadgeTextFee: {
+    color: '#92400e',
+  },
+  receiptMeta: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.muted,
+  },
+  payBalanceBtn: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#86efac',
+  },
+  payBalanceBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.greenText,
+  },
+  methodRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  methodChip: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+  },
+  methodChipActive: {
+    backgroundColor: COLORS.brand,
+    borderColor: COLORS.brand,
+  },
+  methodChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.inkSoft,
+  },
+  methodChipTextActive: {
+    color: COLORS.white,
   },
 });

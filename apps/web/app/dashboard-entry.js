@@ -1,12 +1,12 @@
 'use client';
+
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import Activity from './activity';
 import Manage from './manage';
 import Profile from './profile';
 import Business from './business';
 import DashboardShell from './dashboard-shell';
-import GlassNav from './glass-nav';
+import AuthShowcase from './auth-showcase';
 
 const components = { activity: Activity, posts: Manage, profile: Profile, business: Business };
 
@@ -28,10 +28,9 @@ export default function DashboardEntry({ section }) {
 
   if (token === null) {
     return (
-      <div className="app-page-shell">
+      <DashboardShell section={section} title="Loading workspace" description="Fetching your latest kaam & profile updates.">
         <div className="page-loading">Loading…</div>
-        <GlassNav active={section} />
-      </div>
+      </DashboardShell>
     );
   }
 
@@ -39,16 +38,15 @@ export default function DashboardEntry({ section }) {
     return (
       <DashboardShell
         section={section}
-        title="Sign in required"
-        description="Log in on the marketplace to access your personal pages."
+        title="Sign in to continue"
+        description="Unlock your bookings, kaam posts, weekly slots & team workspace."
       >
-        <div className="empty">
-          <strong>You are not signed in</strong>
-          <span>Go to Explore and log in or create an account to view this page.</span>
-          <Link href="/" className="button dark small">
-            Go to Explore
-          </Link>
-        </div>
+        <AuthShowcase
+          initialMode="login"
+          onSuccess={(data) => {
+            if (data?.accessToken) setToken(data.accessToken);
+          }}
+        />
       </DashboardShell>
     );
   }

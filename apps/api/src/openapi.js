@@ -61,13 +61,19 @@ const addressFields = {
 };
 
 const bookingRequestFields = {
-  contactPhone: { type: 'string', example: '+919876543210', description: '10-digit Indian mobile or E.164 format' },
-  ...addressFields,
-  startAt: { type: 'string', format: 'date-time' },
-  endAt: { type: 'string', format: 'date-time' },
-  description: { type: 'string', minLength: 1, maxLength: 2000 },
+  paymentId: { type: 'string', description: 'Paid receipt ID from POST /payments/checkout (platform_fee_only or full_advance)' },
+  contactPhone: { type: 'string', example: '+919876543210', description: '10-digit Indian mobile or E.164 format (falls back to saved profile phone if omitted)' },
+  city: { type: 'string', minLength: 1, maxLength: 100, example: 'Lucknow', description: 'City or area (optional if location/address/saved profile city is set)' },
+  location: { type: 'string', maxLength: 200, description: 'Short area/locality label (optional when city or address is provided)' },
+  address: { type: 'string', maxLength: 300, example: 'Gomti Nagar Sector 4', description: 'Optional street address' },
+  state: { type: 'string', maxLength: 100, example: 'Uttar Pradesh', description: 'Optional state' },
+  pincode: { type: 'string', example: '226010', description: 'Optional pincode' },
+  country: { type: 'string', maxLength: 100, example: 'India', description: 'Optional country (defaults to India)' },
+  startAt: { type: 'string', format: 'date-time', description: 'Optional ISO UTC start time (auto-defaults if omitted)' },
+  endAt: { type: 'string', format: 'date-time', description: 'Optional ISO UTC end time (auto-defaults if omitted)' },
+  description: { type: 'string', maxLength: 2000, description: 'Optional work note (auto-defaults from target title)' },
   allowNegotiation: { type: 'boolean', default: true },
-  saveToProfile: { type: 'boolean', description: 'Save contact and address to profile for reuse via user_code' },
+  saveToProfile: { type: 'boolean', description: 'Save provided contact and address to profile for reuse via user_code' },
 };
 
 const assignmentFields = {
@@ -134,6 +140,7 @@ export const spec = {
     { name: 'Listings', description: 'Worker skill listings and search' },
     { name: 'Work Posts', description: 'Hirer job posts and applications' },
     { name: 'Bookings & Chat', description: 'Booking requests, counteroffers, timeline, messages, and reviews' },
+    { name: 'Payments', description: 'Platform fee quotes, advance/fee checkout, receipts, and balance settlement' },
     { name: 'Availability & Saved', description: 'Weekly schedules, saved listings, blocks, and notifications' },
     { name: 'Organizations', description: 'Business accounts, team invitations, and member roles' },
     { name: 'Moderation', description: 'Safety reports and admin resolution' },
@@ -398,9 +405,10 @@ export const spec = {
     '/bookings': {
       post: endpoint(
         'Bookings & Chat',
-        'Request a booking on a skill listing (requires mobile number and full address)',
+        'Request a booking on a skill listing (requires pre-booking paymentId + mobile + address)',
         jsonSchema({ listingId: s, ...bookingRequestFields }, [
           'listingId',
+          'paymentId',
           'contactPhone',
           'address',
           'pincode',
@@ -412,6 +420,44 @@ export const spec = {
           'description',
           'allowNegotiation',
         ]),
+        true
+      ),
+    },
+    '/payments/quote': {
+      get: {
+        ...endpoint('Payments', 'Get service amount, platform fee (5%, ₹29-₹299), and full advance totals'),
+        parameters: [
+          { name: 'listingId', in: 'query', schema: s },
+          { name: 'workPostId', in: 'query', schema: s },
+        ],
+      },
+    },
+    '/payments/checkout': {
+      post: endpoint(
+        'Payments',
+        'Pay platform fee or full advance before booking',
+        jsonSchema(
+          {
+            targetType: { type: 'string', enum: ['listing', 'work_post'] },
+            targetId: s,
+            paymentMode: { type: 'string', enum: ['platform_fee_only', 'full_advance'] },
+            paymentMethod: { type: 'string', enum: ['upi', 'card', 'netbanking', 'wallet'] },
+            paymentAccount: s,
+          },
+          ['targetType', 'targetId', 'paymentMode']
+        ),
+        true
+      ),
+    },
+    '/payments': {
+      get: endpoint('Payments', 'List your payment & settlement receipts', null, true),
+    },
+    '/bookings/{id}/settle-balance': {
+      parameters: [pathParam('id')],
+      post: endpoint(
+        'Payments',
+        'Settle remaining service balance for fee-only bookings',
+        jsonSchema({ paymentMethod: { type: 'string', enum: ['upi', 'card', 'netbanking', 'wallet'] }, paymentAccount: s }),
         true
       ),
     },

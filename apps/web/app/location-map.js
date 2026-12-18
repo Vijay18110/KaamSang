@@ -1,6 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, LocateFixed, Minus, Plus, Search } from 'lucide-react';
+import {
+  ArrowRight,
+  Crosshair,
+  LocateFixed,
+  MapPin,
+  Minus,
+  Navigation,
+  Plus,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 export const QUICK_CITIES = [
@@ -15,7 +26,16 @@ export const QUICK_CITIES = [
   { city: 'Hyderabad', locality: 'Madhapur', lat: 17.4483, lng: 78.3915 },
 ];
 
-export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }) {
+export default function LocationMap({
+  value,
+  radiusKm = 10,
+  onChange,
+  onLocate,
+  fullScreen = false,
+  onRadiusChange,
+  onConfirm,
+  onClose,
+}) {
   const element = useRef(null);
   const map = useRef(null);
   const marker = useRef(null);
@@ -97,10 +117,10 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
     } else {
       circle.current = L.circle(coords, {
         radius: (Number(radiusKm) || 10) * 1000,
-        color: '#256044',
-        weight: 2,
-        opacity: 0.65,
-        fillColor: '#69a653',
+        color: '#6258e8',
+        weight: 2.5,
+        opacity: 0.85,
+        fillColor: '#6258e8',
         fillOpacity: 0.14,
       }).addTo(instance);
     }
@@ -160,7 +180,7 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
         const initial = hasCoords ? [value.lat, value.lng] : [26.8467, 80.9462];
 
         const instance = L.map(element.current, {
-          scrollWheelZoom: false,
+          scrollWheelZoom: Boolean(fullScreen),
           zoomControl: false,
         }).setView(initial, hasCoords ? 12 : 5);
 
@@ -358,40 +378,234 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
     }
   }
 
-  return (
-    <div className="location-map-wrap">
-      <div className="map-toolbar">
+  const hasCoords = Number.isFinite(value?.lat) && Number.isFinite(value?.lng);
+  const pinSummary = hasCoords
+    ? [value.locality, value.city].filter(Boolean).join(', ') || `${value.lat.toFixed(4)}, ${value.lng.toFixed(4)}`
+    : 'Pick a spot on the map';
+
+  const locateBtn = (
+    <button
+      type="button"
+      className="locate-button"
+      data-tip="Detect your GPS location automatically"
+      onClick={locate}
+      disabled={locating}
+    >
+      <LocateFixed size={16} aria-hidden="true" />
+      <span>{locating ? 'Detecting GPS…' : 'Use current location'}</span>
+    </button>
+  );
+
+  const searchBar = (
+    <form className="map-search-bar" onSubmit={searchPlace}>
+      <Search size={15} aria-hidden="true" />
+      <input
+        type="search"
+        aria-label="Search city or neighbourhood"
+        placeholder="Search city, town, pincode, or area..."
+        value={searchText}
+        onChange={(e) => setSearchText(e.target.value)}
+      />
+      <button
+        type="submit"
+        data-tip="Search this place on map"
+        data-tip-pos="left"
+        disabled={searching || !searchText.trim()}
+      >
+        {searching ? '…' : 'Find'}
+      </button>
+    </form>
+  );
+
+  const mapStage = (
+    <div className="map-stage">
+      <div
+        ref={element}
+        className="location-map"
+        aria-label="Interactive map: tap or drag pin to select search area"
+      />
+      {fullScreen && (
+        <div className="ks-map-top-hint" aria-hidden="true">
+          <Navigation size={13} />
+          <span>Tap map or drag pin to set your area</span>
+        </div>
+      )}
+      <div className="map-floating-controls" role="group" aria-label="Map zoom controls">
         <button
           type="button"
-          className="locate-button"
-          data-tip="Detect your GPS location automatically"
-          onClick={locate}
-          disabled={locating}
+          aria-label="Zoom in"
+          data-tip="Zoom in"
+          data-tip-pos="left"
+          onClick={() => map.current?.zoomIn()}
         >
-          <LocateFixed size={16} aria-hidden="true" />
-          <span>{locating ? 'Detecting GPS…' : 'Use current location'}</span>
+          <Plus size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom out"
+          data-tip="Zoom out"
+          data-tip-pos="left"
+          onClick={() => map.current?.zoomOut()}
+        >
+          <Minus size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Center on selected pin"
+          data-tip="Center map on selected pin"
+          data-tip-pos="left"
+          onClick={recenter}
+          disabled={!hasCoords}
+        >
+          <Crosshair size={15} aria-hidden="true" />
         </button>
       </div>
+      {fullScreen && (
+        <div className="ks-map-telemetry">
+          <span className="ks-map-telemetry-dot" aria-hidden="true" />
+          <div className="ks-map-telemetry-text">
+            <strong>{pinSummary}</strong>
+            <small>
+              {hasCoords ? `${value.lat.toFixed(4)}, ${value.lng.toFixed(4)} · ` : ''}
+              Within {radiusKm} km radius
+            </small>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
-      <form className="map-search-bar" onSubmit={searchPlace}>
-        <Search size={15} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Search city or neighbourhood"
-          placeholder="Search city, town, or area..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-        />
-        <button
-          type="submit"
-          data-tip="Search this place on map"
-          data-tip-pos="left"
-          disabled={searching || !searchText.trim()}
-        >
-          {searching ? '…' : 'Find'}
-        </button>
-      </form>
+  if (fullScreen) {
+    return (
+      <div className="ks-loc-studio">
+        <div className="ks-loc-sidebar">
+          <div className="ks-loc-head">
+            <div className="ks-loc-head-brand">
+              <div className="area-drawer-icon" aria-hidden="true">
+                <MapPin size={20} />
+              </div>
+              <div>
+                <span>YOUR LOCATION</span>
+                <strong>Find kaam nearby</strong>
+              </div>
+            </div>
+            {onClose && (
+              <button
+                type="button"
+                className="area-drawer-close"
+                aria-label="Close location panel"
+                data-tip="Close (Esc)"
+                data-tip-pos="left"
+                onClick={onClose}
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
+          <div className="ks-loc-body">
+            <div className="ks-loc-hero-text">
+              <div className="area-drawer-kicker">
+                <span aria-hidden="true" /> YOUR NEIGHBOURHOOD
+              </div>
+              <h1 id="area-title">
+                Choose your area<span>.</span>
+              </h1>
+              <p id="area-description">
+                Pinpoint your location on the full-screen map, search any locality, or pick a city below.
+              </p>
+            </div>
+
+            <div className="ks-loc-pin-card">
+              <div className="ks-loc-pin-icon" aria-hidden="true">
+                <Sparkles size={16} />
+              </div>
+              <div className="ks-loc-pin-meta">
+                <small>ACTIVE SEARCH PIN</small>
+                <strong>{pinSummary}</strong>
+              </div>
+              <span className="ks-loc-radius-badge">{radiusKm} km</span>
+            </div>
+
+            <div className="ks-loc-controls-stack">
+              {locateBtn}
+              {searchBar}
+            </div>
+
+            <div className="ks-loc-section">
+              <span className="ks-loc-label">Quick cities</span>
+              <div className="ks-loc-city-grid" role="group" aria-label="Quick city selection">
+                {QUICK_CITIES.map((preset) => {
+                  const isSelected =
+                    value?.city?.toLowerCase() === preset.city.toLowerCase() &&
+                    Math.abs((value?.lat ?? 0) - preset.lat) < 0.05;
+                  return (
+                    <button
+                      key={preset.city}
+                      type="button"
+                      className={`ks-loc-city-card ${isSelected ? 'is-selected' : ''}`}
+                      onClick={() =>
+                        handleCoordinatePick(preset.lat, preset.lng, {
+                          recenter: true,
+                          presetCity: preset.city,
+                          presetLocality: preset.locality,
+                        })
+                      }
+                    >
+                      <strong>{preset.city}</strong>
+                      <small>{preset.locality}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="ks-loc-section">
+              <span className="ks-loc-label">Search radius</span>
+              <div className="ks-loc-radius-pills" role="group" aria-label="Search radius">
+                {[5, 10, 25, 50, 100].map((km) => (
+                  <button
+                    key={km}
+                    type="button"
+                    aria-pressed={Number(radiusKm) === km}
+                    className={Number(radiusKm) === km ? 'is-selected' : ''}
+                    onClick={() => onRadiusChange?.(km)}
+                  >
+                    {km} km
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {error && (
+              <p role="status" className="map-error">
+                {error}
+              </p>
+            )}
+          </div>
+
+          <div className="ks-loc-footer">
+            <button
+              type="button"
+              disabled={!hasCoords}
+              className="button dark ks-loc-confirm-btn"
+              onClick={() => onConfirm?.()}
+            >
+              <span>Show kaam near this pin</span>
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="ks-loc-canvas">{mapStage}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="location-map-wrap">
+      <div className="map-toolbar">{locateBtn}</div>
+      {searchBar}
       <div className="map-city-chips" role="group" aria-label="Quick city selection">
         {QUICK_CITIES.map((preset) => {
           const isSelected =
@@ -416,49 +630,13 @@ export default function LocationMap({ value, radiusKm = 10, onChange, onLocate }
         })}
       </div>
 
-      <div className="map-stage">
-        <div
-          ref={element}
-          className="location-map"
-          aria-label="Interactive map: tap or drag pin to select search area"
-        />
-        <div className="map-floating-controls" role="group" aria-label="Map zoom controls">
-          <button
-            type="button"
-            aria-label="Zoom in"
-            data-tip="Zoom in"
-            data-tip-pos="left"
-            onClick={() => map.current?.zoomIn()}
-          >
-            <Plus size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            data-tip="Zoom out"
-            data-tip-pos="left"
-            onClick={() => map.current?.zoomOut()}
-          >
-            <Minus size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Center on selected pin"
-            data-tip="Center map on selected pin"
-            data-tip-pos="left"
-            onClick={recenter}
-            disabled={!Number.isFinite(value?.lat)}
-          >
-            <Crosshair size={15} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      {mapStage}
 
       <div className="map-meta-row">
         {!ready && !error && <small>Loading interactive map…</small>}
-        {Number.isFinite(value?.lat) && Number.isFinite(value?.lng) ? (
+        {hasCoords ? (
           <small className="map-coordinates">
-            Pin: {[value.locality, value.city].filter(Boolean).join(', ') || `${value.lat.toFixed(4)}, ${value.lng.toFixed(4)}`} · {radiusKm} km radius
+            Pin: {pinSummary} · {radiusKm} km radius
           </small>
         ) : (
           <small className="map-help">Tap anywhere on the map, drag the pin, or pick a city above.</small>

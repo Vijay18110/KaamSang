@@ -120,17 +120,32 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  assert.equal((await request(app).get('/api/v1/notifications').auth(worker,{type:'bearer'})).body.data.some(x=>x.type==='contact_request'&&x.reference_id===contact.body.id),true);
  assert.equal((await request(app).patch('/api/v1/me').auth(worker,{type:'bearer'}).send({city:'Lucknow'})).body.city,'Lucknow');
  assert.equal((await request(app).post('/api/v1/bookings').auth(customer,{type:'bearer'}).send({listingId:listing.body.id,startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'})).status,400);
- const create=token=>request(app).post('/api/v1/bookings').auth(token,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'});
- const first=await create(customer), second=await create(other);assert.equal(first.status,201);assert.equal(second.status,201);assert.equal(first.body.smsStatus,'queued');assert.equal(sent.length,2);assert.equal(sent[0].to,'+919999999999');const smsNotifications=await request(app).get('/api/v1/notifications').auth(worker,{type:'bearer'});assert.equal(smsNotifications.body.data.some(x=>x.reference_id===first.body.id&&x.sms_status==='queued'),true);
- const jobRequest=await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,allowNegotiation:false,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'});
+ const quote=await request(app).get(`/api/v1/payments/quote?listingId=${listing.body.id}`);
+ assert.equal(quote.status,200);assert.equal(quote.body.serviceAmount,300);assert.equal(quote.body.platformFee,29);assert.equal(quote.body.fullAdvanceTotal,329);
+ assert.equal((await request(app).post('/api/v1/bookings').auth(customer,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'})).status,402);
+ const pay=async(token,targetType,targetId,paymentMode='platform_fee_only')=>{const r=await request(app).post('/api/v1/payments/checkout').auth(token,{type:'bearer'}).send({targetType,targetId,paymentMode,paymentMethod:'upi',paymentAccount:'test@upi'});assert.equal(r.status,201);return r.body;};
+ const create=async(token,paymentMode='platform_fee_only')=>{const p=await pay(token,'listing',listing.body.id,paymentMode);return request(app).post('/api/v1/bookings').auth(token,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,paymentId:p.id,startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'});};
+ const first=await create(customer,'platform_fee_only'), second=await create(other,'full_advance');
+ assert.equal(first.status,201);assert.equal(first.body.payment_status,'fee_paid');assert.equal(first.body.amount_paid,29);assert.equal(first.body.balance_due,300);
+ assert.equal(second.status,201);assert.equal(second.body.payment_status,'advance_paid');assert.equal(second.body.amount_paid,329);assert.equal(second.body.balance_due,0);
+ const minimalPay=await pay(other,'listing',listing.body.id,'platform_fee_only');
+ const minimalBooking=await request(app).post('/api/v1/bookings').auth(other,{type:'bearer'}).send({listingId:listing.body.id,paymentId:minimalPay.id,contactPhone:'9876543210',city:'Lucknow'});
+ assert.equal(minimalBooking.status,201);assert.equal(minimalBooking.body.payment_status,'fee_paid');assert.equal(minimalBooking.body.balance_due,300);
+ assert.equal(first.body.smsStatus,'queued');assert.equal(sent.length,2);assert.equal(sent[0].to,'+919999999999');const smsNotifications=await request(app).get('/api/v1/notifications').auth(worker,{type:'bearer'});assert.equal(smsNotifications.body.data.some(x=>x.reference_id===first.body.id&&x.sms_status==='queued'),true);
+ const jobPay=await pay(other,'work_post',businessPost.body.id,'platform_fee_only');
+ const jobRequest=await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,paymentId:jobPay.id,allowNegotiation:false,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'});
  assert.equal(jobRequest.status,201);assert.equal(jobRequest.body.smsStatus,'queued');
+ assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,paymentId:jobPay.id,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,402);
  const jobActivity=await request(app).get('/api/v1/activity').auth(worker,{type:'bearer'});
  const savedJobBooking=jobActivity.body.bookings.find(x=>x.id===jobRequest.body.id);
  assert.equal(savedJobBooking.description,bookingDetails.description);assert.equal(savedJobBooking.location,bookingDetails.location);assert.equal(savedJobBooking.allow_negotiation,false);
  assert.equal((await request(app).post(`/api/v1/bookings/${jobRequest.body.id}/counteroffers`).auth(worker,{type:'bearer'}).send({startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z',amount:500})).status,409);
 
- assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,409);
- assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(customer,{type:'bearer'}).send({...bookingDetails,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,409);
+ const dupWorkPay=await pay(other,'work_post',businessPost.body.id,'platform_fee_only');
+ assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,paymentId:dupWorkPay.id,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,409);
+ assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(customer,{type:'bearer'}).send({...bookingDetails,paymentId:dupWorkPay.id,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,402);
+ const ownerWorkPay=await request(app).post('/api/v1/payments/checkout').auth(customer,{type:'bearer'}).send({targetType:'work_post',targetId:businessPost.body.id,paymentMode:'platform_fee_only'});
+ assert.equal(ownerWorkPay.status,403);
  assert.equal((await request(app).post(`/api/v1/bookings/${jobRequest.body.id}/respond`).auth(other,{type:'bearer'}).send({status:'confirmed'})).status,403);
  assert.equal((await request(app).post(`/api/v1/bookings/${jobRequest.body.id}/respond`).auth(worker,{type:'bearer'}).send({status:'confirmed'})).status,200);
 
@@ -161,8 +176,14 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  assert.equal((await request(app).post(`/api/v1/bookings/${confirmed}/transition`).auth(worker,{type:'bearer'}).send({status:'completed'})).status,200);
  assert.equal((await request(app).post(`/api/v1/bookings/${confirmed}/reviews`).auth(worker,{type:'bearer'}).send({rating:5,reviewText:'Good'})).status,201);
  assert.equal((await request(app).post(`/api/v1/bookings/${confirmed}/reviews`).auth(worker,{type:'bearer'}).send({rating:5,reviewText:'Again'})).status,409);
- const cancelledBooking=await request(app).post('/api/v1/bookings').auth(customer,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,startAt:'2027-04-01T10:00:00Z',endAt:'2027-04-01T12:00:00Z'});
+ const cancelPay=await pay(customer,'listing',listing.body.id,'platform_fee_only');
+ const cancelledBooking=await request(app).post('/api/v1/bookings').auth(customer,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,paymentId:cancelPay.id,startAt:'2027-04-01T10:00:00Z',endAt:'2027-04-01T12:00:00Z'});
  assert.equal(cancelledBooking.status,201);
+ if(first.body.id===confirmed){
+  const settleRes=await request(app).post(`/api/v1/bookings/${confirmed}/settle-balance`).auth(customer,{type:'bearer'}).send({paymentMethod:'card',paymentAccount:'Visa **** 4242'});
+  assert.equal(settleRes.status,200);assert.equal(settleRes.body.payment_status,'settled_full');assert.equal(settleRes.body.balance_due,0);
+ }
+ assert.equal((await request(app).get('/api/v1/payments').auth(customer,{type:'bearer'})).body.data.length>=2,true);
  assert.equal((await request(app).get(`/api/v1/bookings/${cancelledBooking.body.id}/history`).auth(other,{type:'bearer'})).status,404);
  assert.equal((await request(app).post(`/api/v1/bookings/${cancelledBooking.body.id}/transition`).auth(customer,{type:'bearer'}).send({status:'cancelled',reason:'x'.repeat(501)})).status,400);
  assert.equal((await request(app).post(`/api/v1/bookings/${cancelledBooking.body.id}/transition`).auth(customer,{type:'bearer'}).send({status:'cancelled',reason:'Schedule changed'})).status,200);

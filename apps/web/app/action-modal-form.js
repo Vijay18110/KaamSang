@@ -4,7 +4,23 @@ import { Controller, useForm } from 'react-hook-form';
 import Select from './select';
 import DateTimeField from './date-time-field';
 import { FORM_RULES, FormField, cleanPhone, lookupMemberByCode, searchMembers } from './form-kit';
-import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Landmark,
+  Lock,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
 
 const QUICK_CATEGORIES = [
   'Electrical',
@@ -33,7 +49,22 @@ const QUICK_MESSAGES = {
   ],
 };
 
-function buildDefaults(modal, area, me) {
+function defaultBookingTimes() {
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const now = new Date();
+  const start = new Date(now);
+  if (now.getHours() >= 17) {
+    start.setDate(start.getDate() + 1);
+    start.setHours(9, 0, 0, 0);
+  } else {
+    start.setHours(Math.max(9, now.getHours() + 1), 0, 0, 0);
+  }
+  const end = new Date(start.getTime() + 4 * 60 * 60 * 1000);
+  return { startLocal: fmt(start), endLocal: fmt(end) };
+}
+
+function buildDefaults(modal, area, me, selectedItem) {
   const hasAreaPin = Number.isFinite(area?.lat) && Number.isFinite(area?.lng);
   if (modal === 'auth/login' || modal === 'auth/register') {
     return { name: '', email: '', password: '' };
@@ -60,20 +91,24 @@ function buildDefaults(modal, area, me) {
     };
   }
   if (modal === 'booking' || modal === 'booking-work') {
-    const profileIncomplete = !(me?.phone && me?.address && me?.pincode && me?.city && me?.state && me?.country);
+    const profileIncomplete = !(me?.phone && (me?.city || me?.address));
+    const { startLocal, endLocal } = defaultBookingTimes();
     return {
       memberCode: me?.user_code || '',
       contactPhone: me?.phone || '',
-      address: me?.address || area?.locality || '',
+      address: me?.address || area?.locality || selectedItem?.locality || '',
       pincode: me?.pincode || '',
-      city: me?.city || area?.city || '',
+      city: me?.city || area?.city || selectedItem?.city || '',
       state: me?.state || '',
       country: me?.country || 'India',
       description: '',
-      startAt: '',
-      endAt: '',
+      startAt: startLocal,
+      endAt: endLocal,
       allowNegotiation: true,
       saveToProfile: profileIncomplete,
+      paymentMode: 'platform_fee_only',
+      paymentMethod: 'upi',
+      paymentAccount: '',
     };
   }
   if (modal === 'report') return { reason: '' };
@@ -82,6 +117,7 @@ function buildDefaults(modal, area, me) {
 
 export default function ActionModalForm({
   modal,
+  selectedItem = null,
   area,
   areaLabel,
   me,
@@ -95,6 +131,8 @@ export default function ActionModalForm({
   const [codeLoading, setCodeLoading] = useState(false);
   const [codeNotice, setCodeNotice] = useState('');
   const [codeError, setCodeError] = useState('');
+  const [bookingStep, setBookingStep] = useState('details');
+  const [showExtraBooking, setShowExtraBooking] = useState(false);
 
   const isBooking = ['booking', 'booking-work'].includes(modal);
   const isPostOrListing = ['listing', 'post'].includes(modal);
@@ -107,20 +145,23 @@ export default function ActionModalForm({
     setValue,
     getValues,
     watch,
+    trigger,
     handleSubmit,
     formState: { errors },
   } = useForm({
     mode: 'onChange',
     reValidateMode: 'onChange',
-    defaultValues: buildDefaults(modal, area, me),
+    defaultValues: buildDefaults(modal, area, me, selectedItem),
   });
 
   useEffect(() => {
-    reset(buildDefaults(modal, area, me));
+    reset(buildDefaults(modal, area, me, selectedItem));
     setShowPassword(false);
     setCodeNotice('');
     setCodeError('');
-  }, [modal, me?.id, me?.user_code, reset]);
+    setBookingStep('details');
+    setShowExtraBooking(false);
+  }, [modal, me?.id, me?.user_code, selectedItem?.id, reset]);
 
   async function applyCodeLookup() {
     const raw = String(getValues('memberCode') || '').trim();
@@ -245,26 +286,55 @@ export default function ActionModalForm({
     }
 
     if (isBooking) {
+      if (bookingStep === 'details') {
+        setBookingStep('payment');
+        return;
+      }
+      const descText = (values.description || '').trim();
+      const cityText = (values.city || '').trim() || me?.city || area?.city || selectedItem?.city || 'Lucknow';
+      const addrText = (values.address || '').trim() || me?.address || selectedItem?.locality || area?.locality || cityText;
+      const pinText = (values.pincode || '').trim() || me?.pincode || selectedItem?.pincode || '226001';
+      const stateText = (values.state || '').trim() || me?.state || selectedItem?.state || 'Uttar Pradesh';
+      const countryText = (values.country || '').trim() || me?.country || selectedItem?.country || 'India';
+      const fallbackDesc = `Booking request for ${selectedItem?.title || 'service'}`.slice(0, 200);
       onSubmitPayload({
-        description: values.description.trim(),
+        description: descText || fallbackDesc,
         contactPhone: cleanPhone(values.contactPhone),
-        address: values.address.trim(),
-        pincode: values.pincode.trim(),
-        city: values.city.trim(),
-        state: values.state.trim(),
-        country: values.country.trim(),
+        city: cityText,
+        address: addrText,
+        pincode: pinText,
+        state: stateText,
+        country: countryText,
+        location: [addrText, cityText].filter(Boolean).join(', ') || cityText,
         startAt: new Date(values.startAt).toISOString(),
         endAt: new Date(values.endAt).toISOString(),
         allowNegotiation: values.allowNegotiation !== false,
         saveToProfile: Boolean(values.saveToProfile),
+        paymentMode: values.paymentMode || 'platform_fee_only',
+        paymentMethod: values.paymentMethod || 'upi',
+        paymentAccount: (values.paymentAccount || '').trim(),
       });
     }
   }
 
+  async function goToPaymentStep() {
+    const ok = await trigger(['contactPhone', 'city', 'startAt', 'endAt']);
+    if (ok) setBookingStep('payment');
+  }
+
   const startVal = watch('startAt');
-  const hasSavedBookingProfile = Boolean(
-    me?.phone && me?.address && me?.pincode && me?.city && me?.state && me?.country
-  );
+  const endVal = watch('endAt');
+  const cityVal = watch('city');
+  const phoneVal = watch('contactPhone');
+  const selectedPaymentMode = watch('paymentMode') || 'platform_fee_only';
+  const selectedPaymentMethod = watch('paymentMethod') || 'upi';
+  const rawRate = Number(selectedItem?.rate ?? selectedItem?.budget ?? 0);
+  const serviceAmount = Number.isFinite(rawRate) && rawRate > 0 ? Math.round(rawRate * 100) / 100 : 0;
+  const platformFee = serviceAmount <= 0 ? 29 : Math.min(299, Math.max(29, Math.round(serviceAmount * 0.05)));
+  const fullAdvanceTotal = serviceAmount + platformFee;
+  const payableNow = selectedPaymentMode === 'full_advance' ? fullAdvanceTotal : platformFee;
+  const balanceDue = selectedPaymentMode === 'full_advance' ? 0 : serviceAmount;
+  const hasSavedBookingProfile = Boolean(me?.phone && (me?.city || me?.address));
 
   return (
     <form
@@ -375,175 +445,338 @@ export default function ActionModalForm({
 
       {isBooking && (
         <>
-          <div className="identity-autofill-bar span-full">
-            <div className="identity-autofill-head">
-              <span className="identity-badge">
-                <KeyRound size={13} aria-hidden="true" />
-                {me?.user_code ? `Your ID: ${me.user_code}` : 'Member Code Lookup'}
-              </span>
-              {hasSavedBookingProfile && (
-                <span className="identity-status-ok">
-                  <CheckCircle2 size={13} aria-hidden="true" /> Auto-filled from profile
-                </span>
-              )}
-            </div>
-            <div className="identity-code-lookup">
-              <input
-                type="text"
-                placeholder="Enter Member Code (e.g. KS9880668) or Name"
-                aria-label="Member code or name for detail reuse"
-                {...register('memberCode')}
-              />
+          <div className="booking-steps-bar span-full" role="tablist" aria-label="Booking progress">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingStep === 'details'}
+              className={`booking-step-pill ${bookingStep === 'details' ? 'is-active' : 'is-done'}`}
+              onClick={() => setBookingStep('details')}
+            >
+              <span>1</span> Quick Details
+            </button>
+            <span className="booking-step-sep" aria-hidden="true" />
+            <button
+              type="button"
+              role="tab"
+              aria-selected={bookingStep === 'payment'}
+              className={`booking-step-pill ${bookingStep === 'payment' ? 'is-active' : ''}`}
+              onClick={goToPaymentStep}
+            >
+              <span>2</span> Payment (₹{payableNow.toLocaleString('en-IN')})
+            </button>
+          </div>
+
+          {bookingStep === 'details' ? (
+            <>
+              <div className="identity-autofill-bar span-full">
+                <div className="identity-autofill-head">
+                  <span className="identity-badge">
+                    <KeyRound size={13} aria-hidden="true" />
+                    {me?.user_code ? `Your ID: ${me.user_code}` : 'Member Code Lookup'}
+                  </span>
+                  {hasSavedBookingProfile && (
+                    <span className="identity-status-ok">
+                      <CheckCircle2 size={13} aria-hidden="true" /> Ready with profile details
+                    </span>
+                  )}
+                </div>
+                <div className="identity-code-lookup">
+                  <input
+                    type="text"
+                    placeholder="Optional: load from Member Code (e.g. KS9880668)"
+                    aria-label="Member code or name for detail reuse"
+                    {...register('memberCode')}
+                  />
+                  <button
+                    type="button"
+                    className="button outline small"
+                    disabled={codeLoading}
+                    onClick={applyCodeLookup}
+                  >
+                    {codeLoading ? 'Loading…' : 'Lookup'}
+                  </button>
+                </div>
+                {codeNotice && <small className="field-hint-ok">{codeNotice}</small>}
+                {codeError && (
+                  <small className="field-error" role="alert">
+                    {codeError}
+                  </small>
+                )}
+              </div>
+
+              <FormField id="bk-phone" label="Mobile number" required error={errors.contactPhone?.message}>
+                <input
+                  id="bk-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="10-digit mobile or +919876543210"
+                  aria-invalid={Boolean(errors.contactPhone)}
+                  className={errors.contactPhone ? 'is-invalid' : ''}
+                  {...register('contactPhone', FORM_RULES.phoneRequired)}
+                />
+              </FormField>
+
+              <FormField id="bk-city" label="City / Area" required error={errors.city?.message}>
+                <input
+                  id="bk-city"
+                  autoComplete="address-level2"
+                  placeholder="e.g. Gomti Nagar, Lucknow"
+                  aria-invalid={Boolean(errors.city)}
+                  className={errors.city ? 'is-invalid' : ''}
+                  {...register('city', FORM_RULES.requiredText('City or area', 100))}
+                />
+              </FormField>
+
+              <div className={`field-group ${errors.startAt ? 'has-error' : ''}`}>
+                <Controller
+                  name="startAt"
+                  control={control}
+                  rules={{
+                    required: 'Start date & time is required',
+                    validate: (v) =>
+                      /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ||
+                      'Select a valid start date and 24h time (e.g. 09:00)',
+                  }}
+                  render={({ field }) => (
+                    <DateTimeField
+                      label="Start"
+                      required
+                      defaultTime="09:00"
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+                {errors.startAt && (
+                  <span className="field-error" role="alert">
+                    {errors.startAt.message}
+                  </span>
+                )}
+              </div>
+
+              <div className={`field-group ${errors.endAt ? 'has-error' : ''}`}>
+                <Controller
+                  name="endAt"
+                  control={control}
+                  rules={{
+                    required: 'End date & time is required',
+                    validate: (v) => {
+                      if (!v) return 'End date & time is required';
+                      if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(v))) {
+                        return 'Select a valid end date and 24h time (e.g. 18:00)';
+                      }
+                      if (startVal && Date.parse(v) <= Date.parse(startVal)) {
+                        return 'End time must be after start time';
+                      }
+                      return true;
+                    },
+                  }}
+                  render={({ field }) => (
+                    <DateTimeField
+                      label="End"
+                      required
+                      defaultTime="18:00"
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+                {errors.endAt && (
+                  <span className="field-error" role="alert">
+                    {errors.endAt.message}
+                  </span>
+                )}
+              </div>
+
               <button
                 type="button"
-                className="button outline small"
-                disabled={codeLoading}
-                onClick={applyCodeLookup}
+                className="booking-extra-toggle span-full"
+                onClick={() => setShowExtraBooking((v) => !v)}
               >
-                {codeLoading ? 'Loading…' : 'Lookup'}
+                {showExtraBooking ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                <span>
+                  {showExtraBooking
+                    ? 'Hide optional details'
+                    : 'Optional: Add work note, full address, pincode or state'}
+                </span>
               </button>
+
+              {showExtraBooking && (
+                <>
+                  <FormField id="bk-desc" label="Work note (optional)" error={errors.description?.message} className="span-full">
+                    <textarea
+                      id="bk-desc"
+                      rows={2}
+                      placeholder={`Optional note (default: Booking request for ${selectedItem?.title || 'this work'})`}
+                      aria-invalid={Boolean(errors.description)}
+                      className={errors.description ? 'is-invalid' : ''}
+                      {...register('description', {
+                        maxLength: { value: 2000, message: 'Keep note under 2000 characters' },
+                      })}
+                    />
+                  </FormField>
+
+                  <FormField id="bk-address" label="Street / mohalla (optional)" error={errors.address?.message} className="span-full">
+                    <input
+                      id="bk-address"
+                      autoComplete="street-address"
+                      placeholder="House no, street, landmark"
+                      {...register('address', { maxLength: { value: 300, message: 'Max 300 characters' } })}
+                    />
+                  </FormField>
+
+                  <FormField id="bk-pin" label="Pincode (optional)" error={errors.pincode?.message}>
+                    <input
+                      id="bk-pin"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      placeholder="e.g. 226010"
+                      {...register('pincode')}
+                    />
+                  </FormField>
+
+                  <FormField id="bk-state" label="State (optional)" error={errors.state?.message}>
+                    <input
+                      id="bk-state"
+                      autoComplete="address-level1"
+                      placeholder="e.g. Uttar Pradesh"
+                      {...register('state')}
+                    />
+                  </FormField>
+
+                  <FormField id="bk-country" label="Country (optional)" error={errors.country?.message}>
+                    <input
+                      id="bk-country"
+                      autoComplete="country-name"
+                      placeholder="e.g. India"
+                      {...register('country')}
+                    />
+                  </FormField>
+
+                  <label className="booking-toggle span-full">
+                    <input type="checkbox" {...register('allowNegotiation')} />
+                    <span>Allow the other person to negotiate terms &amp; amount</span>
+                  </label>
+                </>
+              )}
+
+              <label className="booking-toggle span-full">
+                <input type="checkbox" {...register('saveToProfile')} />
+                <span>
+                  Save details to my ID ({me?.user_code || 'profile'}) for instant reuse next time
+                </span>
+              </label>
+            </>
+          ) : (
+            <div className="payment-checkout-box span-full">
+              <div className="booking-review-strip">
+                <div>
+                  <strong>{selectedItem?.title || 'Service booking'}</strong>
+                  <span>
+                    {cityVal || areaLabel || 'Local'} · {phoneVal} ·{' '}
+                    {startVal ? startVal.replace('T', ' ') : ''} → {endVal ? endVal.replace('T', ' ') : ''}
+                  </span>
+                </div>
+                <button type="button" className="card-edit-link" onClick={() => setBookingStep('details')}>
+                  Edit
+                </button>
+              </div>
+
+              <div className="payment-checkout-head">
+                <span className="payment-secure-pill">
+                  <ShieldCheck size={14} aria-hidden="true" />
+                  Pre-Booking Checkout
+                </span>
+                <span className="payment-lock-note">
+                  <Lock size={12} aria-hidden="true" /> Platform fee required before booking
+                </span>
+              </div>
+
+              <div className="payment-option-grid" role="radiogroup" aria-label="Choose booking payment option">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedPaymentMode === 'platform_fee_only'}
+                  className={`payment-option-card ${selectedPaymentMode === 'platform_fee_only' ? 'is-selected' : ''}`}
+                  onClick={() => setValue('paymentMode', 'platform_fee_only')}
+                >
+                  <span className="payment-opt-badge">Mandatory Minimum</span>
+                  <strong>Pay Platform Fee Only</strong>
+                  <span className="payment-opt-price">₹{platformFee.toLocaleString('en-IN')} now</span>
+                  <small>Pay ₹{serviceAmount.toLocaleString('en-IN')} directly after work</small>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedPaymentMode === 'full_advance'}
+                  className={`payment-option-card ${selectedPaymentMode === 'full_advance' ? 'is-selected' : ''}`}
+                  onClick={() => setValue('paymentMode', 'full_advance')}
+                >
+                  <span className="payment-opt-badge is-advance">Optional · Zero Due Later</span>
+                  <strong>Pay Full Amount in Advance</strong>
+                  <span className="payment-opt-price">₹{fullAdvanceTotal.toLocaleString('en-IN')} now</span>
+                  <small>Includes ₹{serviceAmount.toLocaleString('en-IN')} service + ₹{platformFee} fee</small>
+                </button>
+              </div>
+
+              <div className="payment-methods-row" role="group" aria-label="Payment method">
+                {[
+                  { id: 'upi', label: 'UPI', Icon: Smartphone },
+                  { id: 'card', label: 'Card', Icon: CreditCard },
+                  { id: 'netbanking', label: 'NetBanking', Icon: Landmark },
+                  { id: 'wallet', label: 'Wallet', Icon: Wallet },
+                ].map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`payment-method-chip ${selectedPaymentMethod === id ? 'is-active' : ''}`}
+                    onClick={() => setValue('paymentMethod', id)}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                className="payment-ref-input"
+                maxLength={80}
+                placeholder={
+                  selectedPaymentMethod === 'upi'
+                    ? 'Optional UPI ID (e.g. vijay@upi)'
+                    : selectedPaymentMethod === 'card'
+                    ? 'Optional Card label (e.g. Visa **** 4242)'
+                    : 'Optional Bank / Wallet reference'
+                }
+                aria-label="Optional payment account reference"
+                {...register('paymentAccount')}
+              />
+
+              <div className="payment-summary-strip">
+                <div>
+                  <span>Service Rate</span>
+                  <span>₹{serviceAmount.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span>Platform Fee (5%, ₹29–₹299)</span>
+                  <span>₹{platformFee.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="is-total">
+                  <strong>Payable Now</strong>
+                  <strong>₹{payableNow.toLocaleString('en-IN')}</strong>
+                </div>
+                <div className="is-balance">
+                  <span>Balance Due After Work</span>
+                  <span>₹{balanceDue.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
             </div>
-            {codeNotice && <small className="field-hint-ok">{codeNotice}</small>}
-            {codeError && (
-              <small className="field-error" role="alert">
-                {codeError}
-              </small>
-            )}
-          </div>
-
-          <FormField id="bk-phone" label="Mobile number" required error={errors.contactPhone?.message}>
-            <input
-              id="bk-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="10-digit mobile or +919876543210"
-              aria-invalid={Boolean(errors.contactPhone)}
-              className={errors.contactPhone ? 'is-invalid' : ''}
-              {...register('contactPhone', FORM_RULES.phoneRequired)}
-            />
-          </FormField>
-
-          <FormField id="bk-pin" label="Pincode" required error={errors.pincode?.message}>
-            <input
-              id="bk-pin"
-              type="text"
-              inputMode="numeric"
-              autoComplete="postal-code"
-              placeholder="e.g. 226010"
-              aria-invalid={Boolean(errors.pincode)}
-              className={errors.pincode ? 'is-invalid' : ''}
-              {...register('pincode', FORM_RULES.pincode(() => getValues('country')))}
-            />
-          </FormField>
-
-          <FormField id="bk-address" label="Full address" required error={errors.address?.message} className="span-full">
-            <input
-              id="bk-address"
-              autoComplete="street-address"
-              placeholder="House no, street, mohalla, landmark"
-              aria-invalid={Boolean(errors.address)}
-              className={errors.address ? 'is-invalid' : ''}
-              {...register('address', FORM_RULES.requiredText('Address', 300))}
-            />
-          </FormField>
-
-          <FormField id="bk-city" label="City" required error={errors.city?.message}>
-            <input
-              id="bk-city"
-              autoComplete="address-level2"
-              placeholder="e.g. Lucknow"
-              aria-invalid={Boolean(errors.city)}
-              className={errors.city ? 'is-invalid' : ''}
-              {...register('city', FORM_RULES.requiredText('City', 100))}
-            />
-          </FormField>
-
-          <FormField id="bk-state" label="State" required error={errors.state?.message}>
-            <input
-              id="bk-state"
-              autoComplete="address-level1"
-              placeholder="e.g. Uttar Pradesh"
-              aria-invalid={Boolean(errors.state)}
-              className={errors.state ? 'is-invalid' : ''}
-              {...register('state', FORM_RULES.requiredText('State', 100))}
-            />
-          </FormField>
-
-          <FormField id="bk-country" label="Country" required error={errors.country?.message}>
-            <input
-              id="bk-country"
-              autoComplete="country-name"
-              placeholder="e.g. India"
-              aria-invalid={Boolean(errors.country)}
-              className={errors.country ? 'is-invalid' : ''}
-              {...register('country', FORM_RULES.requiredText('Country', 100))}
-            />
-          </FormField>
-
-          <FormField id="bk-desc" label="Work description" required error={errors.description?.message} className="span-full">
-            <textarea
-              id="bk-desc"
-              rows={2}
-              placeholder="What work needs to be done?"
-              aria-invalid={Boolean(errors.description)}
-              className={errors.description ? 'is-invalid' : ''}
-              {...register('description', FORM_RULES.requiredText('Work description', 2000))}
-            />
-          </FormField>
-
-          <div className={`field-group ${errors.startAt ? 'has-error' : ''}`}>
-            <Controller
-              name="startAt"
-              control={control}
-              rules={{ required: 'Start date & time is required' }}
-              render={({ field }) => (
-                <DateTimeField label="Start" required value={field.value || ''} onChange={field.onChange} />
-              )}
-            />
-            {errors.startAt && (
-              <span className="field-error" role="alert">
-                {errors.startAt.message}
-              </span>
-            )}
-          </div>
-
-          <div className={`field-group ${errors.endAt ? 'has-error' : ''}`}>
-            <Controller
-              name="endAt"
-              control={control}
-              rules={{
-                required: 'End date & time is required',
-                validate: (v) => {
-                  if (!v) return 'End date & time is required';
-                  if (startVal && Date.parse(v) <= Date.parse(startVal)) {
-                    return 'End time must be after start time';
-                  }
-                  return true;
-                },
-              }}
-              render={({ field }) => (
-                <DateTimeField label="End" required value={field.value || ''} onChange={field.onChange} />
-              )}
-            />
-            {errors.endAt && (
-              <span className="field-error" role="alert">
-                {errors.endAt.message}
-              </span>
-            )}
-          </div>
-
-          <label className="booking-toggle span-full">
-            <input type="checkbox" {...register('allowNegotiation')} />
-            <span>Allow the other person to negotiate terms &amp; amount</span>
-          </label>
-
-          <label className="booking-toggle span-full">
-            <input type="checkbox" {...register('saveToProfile')} />
-            <span>
-              Save these details to my ID ({me?.user_code || 'profile'}) so future bookings auto-fill
-            </span>
-          </label>
+          )}
         </>
       )}
 
@@ -823,16 +1056,40 @@ export default function ActionModalForm({
         </p>
       )}
 
-      <button className="button dark span-full" type="submit" disabled={submitting}>
-        {submitting
-          ? 'Please wait…'
-          : isAuth
-          ? 'Continue'
-          : ['contact', 'apply', 'booking', 'booking-work', 'report'].includes(modal)
-          ? 'Send request'
-          : 'Publish'}
-        <ArrowRight size={16} aria-hidden="true" />
-      </button>
+      {isBooking && bookingStep === 'details' ? (
+        <button className="button dark span-full" type="button" onClick={goToPaymentStep}>
+          Continue to Payment (₹{payableNow.toLocaleString('en-IN')})
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      ) : isBooking && bookingStep === 'payment' ? (
+        <div className="booking-pay-actions span-full">
+          <button
+            type="button"
+            className="button outline"
+            disabled={submitting}
+            onClick={() => setBookingStep('details')}
+          >
+            <ArrowLeft size={15} aria-hidden="true" /> Back
+          </button>
+          <button className="button dark" type="submit" disabled={submitting}>
+            {submitting
+              ? 'Processing payment & booking…'
+              : `Pay ₹${payableNow.toLocaleString('en-IN')} & Confirm booking`}
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <button className="button dark span-full" type="submit" disabled={submitting}>
+          {submitting
+            ? 'Submitting…'
+            : isAuth
+            ? 'Continue'
+            : ['contact', 'apply', 'report'].includes(modal)
+            ? 'Send request'
+            : 'Publish'}
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
     </form>
   );
 }

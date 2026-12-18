@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,7 +13,22 @@ import {
   View,
 } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
-import { Calendar, CheckCircle2, Clock, Eye, EyeOff, KeyRound, Sparkles, X } from 'lucide-react-native';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Landmark,
+  Lock,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Wallet,
+  X,
+} from 'lucide-react-native';
 import { apiRequest, friendlyError, lookupMemberByCode, saveSession, searchMembers } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { COLORS, QUICK_CATEGORIES, RADII } from '../theme';
@@ -101,17 +116,26 @@ export default function ActionSheetModal({
   const [lookupErr, setLookupErr] = useState('');
   const [lookupBusy, setLookupBusy] = useState(false);
   const [orgs, setOrgs] = useState([]);
+  const [bookingStep, setBookingStep] = useState('details');
+  const [showExtraBooking, setShowExtraBooking] = useState(false);
+  const pendingReceiptRef = useRef(null);
 
   const activeModal = modal === 'auth/login' || modal === 'auth/register' ? authMode : modal;
   const isAuth = activeModal === 'auth/login' || activeModal === 'auth/register';
   const isBooking = activeModal === 'booking' || activeModal === 'booking-work';
   const isPostOrListing = activeModal === 'post' || activeModal === 'listing';
 
+  const rawRate = Number(selectedItem?.rate ?? selectedItem?.budget ?? 0);
+  const serviceAmount = Number.isFinite(rawRate) && rawRate > 0 ? Math.round(rawRate * 100) / 100 : 0;
+  const platformFee = serviceAmount <= 0 ? 29 : Math.min(299, Math.max(29, Math.round(serviceAmount * 0.05)));
+  const fullAdvanceTotal = serviceAmount + platformFee;
+
   const {
     control,
     handleSubmit,
     reset,
     watch,
+    trigger,
     getValues,
     setValue,
     formState: { errors },
@@ -162,6 +186,9 @@ export default function ActionSheetModal({
     setLookupErr('');
     setShowPassword(false);
     setShowCustomTime(false);
+    setBookingStep('details');
+    setShowExtraBooking(false);
+    pendingReceiptRef.current = null;
     setSelectedPreset('soon');
     const { startLocal, endLocal } = defaultStartEnd();
     reset({
@@ -172,11 +199,11 @@ export default function ActionSheetModal({
       reason: '',
       title: '',
       category: '',
-      city: me?.city || area?.city || '',
-      state: me?.state || 'Uttar Pradesh',
+      city: me?.city || area?.city || selectedItem?.city || '',
+      state: me?.state || '',
       country: me?.country || 'India',
       pincode: me?.pincode || '',
-      address: me?.address || area?.locality || '',
+      address: me?.address || area?.locality || selectedItem?.locality || '',
       rateOrBudget: '',
       rateType: 'day',
       workType: 'daily',
@@ -191,7 +218,10 @@ export default function ActionSheetModal({
       startAt: startLocal,
       endAt: endLocal,
       allowNegotiation: true,
-      saveToProfile: !(me?.phone && me?.address && me?.pincode && me?.city && me?.state && me?.country),
+      saveToProfile: !(me?.phone && (me?.city || me?.address)),
+      paymentMode: 'platform_fee_only',
+      paymentMethod: 'upi',
+      paymentAccount: '',
     });
 
     if (modal === 'post' && me?.id) {
@@ -320,14 +350,42 @@ export default function ActionSheetModal({
         if (!startIso || !endIso || Date.parse(startIso) >= Date.parse(endIso)) {
           throw new Error('Use YYYY-MM-DD HH:MM UTC format and ensure End time is after Start time');
         }
+        const targetType = activeModal === 'booking' ? 'listing' : 'work_post';
+        const mode = values.paymentMode || 'platform_fee_only';
+        const payKey = `${targetType}:${selectedItem.id}:${mode}`;
+        let receipt = null;
+        if (pendingReceiptRef.current?.key === payKey && pendingReceiptRef.current?.receipt?.id) {
+          receipt = pendingReceiptRef.current.receipt;
+        } else {
+          receipt = await apiRequest('/payments/checkout', {
+            method: 'POST',
+            auth: true,
+            body: {
+              targetType,
+              targetId: selectedItem.id,
+              paymentMode: mode,
+              paymentMethod: values.paymentMethod || 'upi',
+              paymentAccount: (values.paymentAccount || '').trim(),
+            },
+          });
+          pendingReceiptRef.current = { key: payKey, receipt };
+        }
+        const city = (values.city || '').trim() || me?.city || area?.city || selectedItem?.city || 'Lucknow';
+        const addr = (values.address || '').trim() || me?.address || selectedItem?.locality || area?.locality || city;
+        const pin = (values.pincode || '').trim() || me?.pincode || selectedItem?.pincode || '226001';
+        const st = (values.state || '').trim() || me?.state || selectedItem?.state || 'Uttar Pradesh';
+        const ctry = (values.country || '').trim() || me?.country || selectedItem?.country || 'India';
+        const desc = (values.description || '').trim();
         const payload = {
-          description: values.description.trim(),
+          paymentId: receipt.id,
+          description: desc || `Booking request for ${selectedItem?.title || 'service'}`.slice(0, 200),
           contactPhone: phone,
-          address: values.address.trim(),
-          pincode: values.pincode.trim(),
-          city: values.city.trim(),
-          state: values.state.trim(),
-          country: values.country.trim(),
+          city,
+          address: addr,
+          pincode: pin,
+          state: st,
+          country: ctry,
+          location: [addr, city].filter(Boolean).join(', ') || city,
           allowNegotiation: Boolean(values.allowNegotiation),
           saveToProfile: Boolean(values.saveToProfile),
           startAt: startIso,
@@ -346,8 +404,13 @@ export default function ActionSheetModal({
             body: payload,
           });
         }
+        pendingReceiptRef.current = null;
         if (values.saveToProfile) await refreshMe();
-        showToast('Booking request sent.');
+        showToast(
+          `Booking sent! Receipt ${receipt.receipt_no} · ₹${receipt.amount_paid_now} paid${
+            receipt.balance_due > 0 ? ` (Due later ₹${receipt.balance_due})` : ' (Full advance settled)'
+          }`
+        );
       } else if (isPostOrListing) {
         const amountNum = Number(values.rateOrBudget);
         if (!Number.isFinite(amountNum) || amountNum < 0) {
@@ -618,288 +681,438 @@ export default function ActionSheetModal({
 
             {isBooking && (
               <>
-                <View style={styles.codeBox}>
-                  <View style={styles.codeBoxHead}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <KeyRound size={14} color={COLORS.brand} />
-                      <Text style={styles.codeBadgeText}>
-                        {me?.user_code ? `Your ID: ${me.user_code}` : 'Member Code Lookup'}
-                      </Text>
-                    </View>
-                    {me?.phone && me?.address && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <CheckCircle2 size={13} color={COLORS.greenText} />
-                        <Text style={styles.okTiny}>Profile ready</Text>
-                      </View>
-                    )}
-                  </View>
-                  <View style={styles.codeRow}>
-                    <Controller
-                      control={control}
-                      name="memberCode"
-                      render={({ field: { onChange, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          placeholder="KS9880668 or Member Name"
-                          placeholderTextColor={COLORS.mutedLight}
-                          style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                        />
-                      )}
-                    />
-                    <Pressable onPress={handleCodeLookup} disabled={lookupBusy} style={styles.lookupBtn}>
-                      <Text style={styles.lookupBtnText}>{lookupBusy ? '...' : 'Lookup'}</Text>
-                    </Pressable>
-                  </View>
-                  {!!lookupMsg && <Text style={styles.okTiny}>{lookupMsg}</Text>}
-                  {!!lookupErr && <Text style={styles.fieldError}>{lookupErr}</Text>}
+                <View style={styles.stepBar}>
+                  <Pressable
+                    onPress={() => setBookingStep('details')}
+                    style={[styles.stepPill, bookingStep === 'details' ? styles.stepPillActive : styles.stepPillDone]}
+                  >
+                    <Text style={[styles.stepPillText, bookingStep === 'details' && styles.stepPillTextActive]}>
+                      1. Quick Details
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={async () => {
+                      const ok = await trigger(['contactPhone', 'city', 'startAt', 'endAt']);
+                      if (ok) setBookingStep('payment');
+                    }}
+                    style={[styles.stepPill, bookingStep === 'payment' && styles.stepPillActive]}
+                  >
+                    <Text style={[styles.stepPillText, bookingStep === 'payment' && styles.stepPillTextActive]}>
+                      2. Payment
+                    </Text>
+                  </Pressable>
                 </View>
 
-                <Field label="Mobile number" required error={errors.contactPhone?.message}>
-                  <Controller
-                    control={control}
-                    name="contactPhone"
-                    rules={{
-                      required: 'Mobile number is required',
-                      validate: (v) => Boolean(normalizePhone(v)) || 'Enter valid 10-digit Indian mobile or +country number',
-                    }}
-                    render={({ field: { onChange, value } }) => (
-                      <TextInput
-                        value={value}
-                        onChangeText={onChange}
-                        keyboardType="phone-pad"
-                        placeholder="9876543210 or +919876543210"
-                        placeholderTextColor={COLORS.mutedLight}
-                        style={[styles.input, errors.contactPhone && styles.inputInvalid]}
-                      />
-                    )}
-                  />
-                </Field>
+                {bookingStep === 'details' ? (
+                  <>
+                    <View style={styles.codeBox}>
+                      <View style={styles.codeBoxHead}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <KeyRound size={14} color={COLORS.brand} />
+                          <Text style={styles.codeBadgeText}>
+                            {me?.user_code ? `Your ID: ${me.user_code}` : 'Member Code Lookup'}
+                          </Text>
+                        </View>
+                        {me?.phone && (me?.city || me?.address) && (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <CheckCircle2 size={13} color={COLORS.greenText} />
+                            <Text style={styles.okTiny}>Profile ready</Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.codeRow}>
+                        <Controller
+                          control={control}
+                          name="memberCode"
+                          render={({ field: { onChange, value } }) => (
+                            <TextInput
+                              value={value}
+                              onChangeText={onChange}
+                              placeholder="Optional: KS9880668 or Name"
+                              placeholderTextColor={COLORS.mutedLight}
+                              style={[styles.input, { flex: 1, marginBottom: 0 }]}
+                            />
+                          )}
+                        />
+                        <Pressable onPress={handleCodeLookup} disabled={lookupBusy} style={styles.lookupBtn}>
+                          <Text style={styles.lookupBtnText}>{lookupBusy ? '...' : 'Lookup'}</Text>
+                        </Pressable>
+                      </View>
+                      {!!lookupMsg && <Text style={styles.okTiny}>{lookupMsg}</Text>}
+                      {!!lookupErr && <Text style={styles.fieldError}>{lookupErr}</Text>}
+                    </View>
 
-                <Field label="Full street address" required error={errors.address?.message}>
-                  <Controller
-                    control={control}
-                    name="address"
-                    rules={{ required: 'Address is required' }}
-                    render={({ field: { onChange, value } }) => (
-                      <TextInput
-                        value={value}
-                        onChangeText={onChange}
-                        placeholder="House no., street, landmark"
-                        placeholderTextColor={COLORS.mutedLight}
-                        style={[styles.input, errors.address && styles.inputInvalid]}
-                      />
-                    )}
-                  />
-                </Field>
-
-                <View style={styles.row2}>
-                  <View style={{ flex: 1 }}>
-                    <Field label="Pincode" required error={errors.pincode?.message}>
+                    <Field label="Mobile number" required error={errors.contactPhone?.message}>
                       <Controller
                         control={control}
-                        name="pincode"
+                        name="contactPhone"
                         rules={{
-                          required: 'Pincode is required',
-                          pattern: { value: /^[A-Za-z0-9][A-Za-z0-9\-\s]{2,11}$/, message: 'Invalid pincode' },
+                          required: 'Mobile number is required',
+                          validate: (v) => Boolean(normalizePhone(v)) || 'Enter valid 10-digit Indian mobile or +country number',
                         }}
                         render={({ field: { onChange, value } }) => (
                           <TextInput
                             value={value}
                             onChangeText={onChange}
-                            keyboardType="number-pad"
-                            placeholder="226010"
+                            keyboardType="phone-pad"
+                            placeholder="9876543210 or +919876543210"
                             placeholderTextColor={COLORS.mutedLight}
-                            style={[styles.input, errors.pincode && styles.inputInvalid]}
+                            style={[styles.input, errors.contactPhone && styles.inputInvalid]}
                           />
                         )}
                       />
                     </Field>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Field label="City / District" required error={errors.city?.message}>
+
+                    <Field label="City / Area" required error={errors.city?.message}>
                       <Controller
                         control={control}
                         name="city"
-                        rules={{ required: 'City is required' }}
+                        rules={{ required: 'City or area is required' }}
                         render={({ field: { onChange, value } }) => (
                           <TextInput
                             value={value}
                             onChangeText={onChange}
-                            placeholder="Lucknow"
+                            placeholder="e.g. Gomti Nagar, Lucknow"
                             placeholderTextColor={COLORS.mutedLight}
                             style={[styles.input, errors.city && styles.inputInvalid]}
                           />
                         )}
                       />
                     </Field>
-                  </View>
-                </View>
 
-                <View style={styles.row2}>
-                  <View style={{ flex: 1 }}>
-                    <Field label="State" required error={errors.state?.message}>
-                      <Controller
-                        control={control}
-                        name="state"
-                        rules={{ required: 'State is required' }}
-                        render={({ field: { onChange, value } }) => (
-                          <TextInput
-                            value={value}
-                            onChangeText={onChange}
-                            placeholder="Uttar Pradesh"
-                            placeholderTextColor={COLORS.mutedLight}
-                            style={[styles.input, errors.state && styles.inputInvalid]}
-                          />
-                        )}
-                      />
-                    </Field>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Field label="Country" required error={errors.country?.message}>
-                      <Controller
-                        control={control}
-                        name="country"
-                        rules={{ required: 'Country is required' }}
-                        render={({ field: { onChange, value } }) => (
-                          <TextInput
-                            value={value}
-                            onChangeText={onChange}
-                            placeholder="India"
-                            placeholderTextColor={COLORS.mutedLight}
-                            style={[styles.input, errors.country && styles.inputInvalid]}
-                          />
-                        )}
-                      />
-                    </Field>
-                  </View>
-                </View>
+                    <View style={styles.scheduleBox}>
+                      <View style={styles.scheduleHead}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <Calendar size={14} color={COLORS.brand} />
+                          <Text style={styles.codeBadgeText}>Pick Work Time</Text>
+                        </View>
+                        <Pressable onPress={() => setShowCustomTime((s) => !s)}>
+                          <Text style={styles.editTimeLink}>
+                            {showCustomTime ? 'Hide exact UTC' : 'Edit exact time'}
+                          </Text>
+                        </Pressable>
+                      </View>
 
-                <View style={styles.scheduleBox}>
-                  <View style={styles.scheduleHead}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <Calendar size={14} color={COLORS.brand} />
-                      <Text style={styles.codeBadgeText}>Pick Work Time</Text>
+                      <View style={styles.pillRow}>
+                        {[
+                          ['soon', 'In 2 hrs (2h)'],
+                          ['evening', 'Today 5–7 PM'],
+                          ['tmrw_morning', 'Tomorrow 9–1'],
+                          ['tmrw_full', 'Tomorrow 9–6'],
+                        ].map(([k, lbl]) => (
+                          <Pressable
+                            key={k}
+                            onPress={() => {
+                              const p = buildSchedulePreset(k);
+                              setSelectedPreset(k);
+                              setValue('startAt', p.startLocal, { shouldValidate: true });
+                              setValue('endAt', p.endLocal, { shouldValidate: true });
+                            }}
+                            style={[styles.typePill, selectedPreset === k && styles.typePillActive]}
+                          >
+                            <Text style={[styles.typePillText, selectedPreset === k && styles.typePillTextActive]}>
+                              {lbl}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+
+                      <View style={styles.localPreview}>
+                        <Clock size={13} color={COLORS.greenText} />
+                        <Text style={styles.localPreviewText}>
+                          {formatLocalDateTime(parseDateInput(startWatch)) || startWatch} →{' '}
+                          {formatLocalDateTime(parseDateInput(endWatch)) || endWatch}
+                        </Text>
+                      </View>
+
+                      {showCustomTime && (
+                        <View style={[styles.row2, isCompact && styles.rowStack]}>
+                          <View style={{ flex: 1 }}>
+                            <Field label="Start (UTC YYYY-MM-DD HH:MM)" required>
+                              <Controller
+                                control={control}
+                                name="startAt"
+                                rules={{ required: 'Start time required' }}
+                                render={({ field: { onChange, value } }) => (
+                                  <TextInput
+                                    value={value}
+                                    onChangeText={onChange}
+                                    placeholder="2026-12-10 10:00"
+                                    style={styles.input}
+                                  />
+                                )}
+                              />
+                            </Field>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Field label="End (UTC YYYY-MM-DD HH:MM)" required>
+                              <Controller
+                                control={control}
+                                name="endAt"
+                                rules={{ required: 'End time required' }}
+                                render={({ field: { onChange, value } }) => (
+                                  <TextInput
+                                    value={value}
+                                    onChangeText={onChange}
+                                    placeholder="2026-12-10 12:00"
+                                    style={styles.input}
+                                  />
+                                )}
+                              />
+                            </Field>
+                          </View>
+                        </View>
+                      )}
                     </View>
-                    <Pressable onPress={() => setShowCustomTime((s) => !s)}>
-                      <Text style={styles.editTimeLink}>
-                        {showCustomTime ? 'Hide exact UTC' : 'Edit exact time'}
+
+                    <Pressable
+                      onPress={() => setShowExtraBooking((v) => !v)}
+                      style={styles.extraToggleBtn}
+                    >
+                      <Text style={styles.extraToggleText}>
+                        {showExtraBooking
+                          ? 'Hide optional address & notes'
+                          : '+ Optional: Add work note, address, pincode or state'}
                       </Text>
                     </Pressable>
-                  </View>
 
-                  <View style={styles.pillRow}>
-                    {[
-                      ['soon', 'In 2 hrs (2h)'],
-                      ['evening', 'Today 5–7 PM'],
-                      ['tmrw_morning', 'Tomorrow 9–1'],
-                      ['tmrw_full', 'Tomorrow 9–6'],
-                    ].map(([k, lbl]) => (
-                      <Pressable
-                        key={k}
-                        onPress={() => {
-                          const p = buildSchedulePreset(k);
-                          setSelectedPreset(k);
-                          setValue('startAt', p.startLocal, { shouldValidate: true });
-                          setValue('endAt', p.endLocal, { shouldValidate: true });
-                        }}
-                        style={[styles.typePill, selectedPreset === k && styles.typePillActive]}
-                      >
-                        <Text style={[styles.typePillText, selectedPreset === k && styles.typePillTextActive]}>
-                          {lbl}
+                    {showExtraBooking && (
+                      <>
+                        <Field label="Work note (optional)" error={errors.description?.message}>
+                          <Controller
+                            control={control}
+                            name="description"
+                            render={({ field: { onChange, value } }) => (
+                              <TextInput
+                                value={value}
+                                onChangeText={onChange}
+                                multiline
+                                numberOfLines={2}
+                                placeholder="Optional work details..."
+                                placeholderTextColor={COLORS.mutedLight}
+                                style={[styles.input, styles.textArea]}
+                              />
+                            )}
+                          />
+                        </Field>
+
+                        <Field label="Street address (optional)" error={errors.address?.message}>
+                          <Controller
+                            control={control}
+                            name="address"
+                            render={({ field: { onChange, value } }) => (
+                              <TextInput
+                                value={value}
+                                onChangeText={onChange}
+                                placeholder="House no., street, landmark"
+                                placeholderTextColor={COLORS.mutedLight}
+                                style={styles.input}
+                              />
+                            )}
+                          />
+                        </Field>
+
+                        <View style={styles.row2}>
+                          <View style={{ flex: 1 }}>
+                            <Field label="Pincode (optional)">
+                              <Controller
+                                control={control}
+                                name="pincode"
+                                render={({ field: { onChange, value } }) => (
+                                  <TextInput
+                                    value={value}
+                                    onChangeText={onChange}
+                                    keyboardType="number-pad"
+                                    placeholder="226010"
+                                    placeholderTextColor={COLORS.mutedLight}
+                                    style={styles.input}
+                                  />
+                                )}
+                              />
+                            </Field>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Field label="State (optional)">
+                              <Controller
+                                control={control}
+                                name="state"
+                                render={({ field: { onChange, value } }) => (
+                                  <TextInput
+                                    value={value}
+                                    onChangeText={onChange}
+                                    placeholder="Uttar Pradesh"
+                                    placeholderTextColor={COLORS.mutedLight}
+                                    style={styles.input}
+                                  />
+                                )}
+                              />
+                            </Field>
+                          </View>
+                        </View>
+
+                        <View style={styles.switchRow}>
+                          <Text style={styles.switchLabel}>Allow rate negotiation</Text>
+                          <Controller
+                            control={control}
+                            name="allowNegotiation"
+                            render={({ field: { onChange, value } }) => (
+                              <Switch value={Boolean(value)} onValueChange={onChange} trackColor={{ true: COLORS.accent }} />
+                            )}
+                          />
+                        </View>
+                      </>
+                    )}
+
+                    <View style={styles.switchRow}>
+                      <Text style={styles.switchLabel}>Save mobile &amp; city to profile</Text>
+                      <Controller
+                        control={control}
+                        name="saveToProfile"
+                        render={({ field: { onChange, value } }) => (
+                          <Switch value={Boolean(value)} onValueChange={onChange} trackColor={{ true: COLORS.accent }} />
+                        )}
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.payBox}>
+                    <View style={styles.reviewMini}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.reviewMiniTitle} numberOfLines={1}>
+                          {selectedItem?.title || 'Service booking'}
                         </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-
-                  <View style={styles.localPreview}>
-                    <Clock size={13} color={COLORS.greenText} />
-                    <Text style={styles.localPreviewText}>
-                      {formatLocalDateTime(parseDateInput(startWatch)) || startWatch} →{' '}
-                      {formatLocalDateTime(parseDateInput(endWatch)) || endWatch}
-                    </Text>
-                  </View>
-
-                  {showCustomTime && (
-                    <View style={[styles.row2, isCompact && styles.rowStack]}>
-                      <View style={{ flex: 1 }}>
-                        <Field label="Start (UTC YYYY-MM-DD HH:MM)" required>
-                          <Controller
-                            control={control}
-                            name="startAt"
-                            rules={{ required: 'Start time required' }}
-                            render={({ field: { onChange, value } }) => (
-                              <TextInput
-                                value={value}
-                                onChangeText={onChange}
-                                placeholder="2026-12-10 10:00"
-                                style={styles.input}
-                              />
-                            )}
-                          />
-                        </Field>
+                        <Text style={styles.reviewMiniSub}>
+                          {watch('city') || 'Local'} · {watch('contactPhone')}
+                        </Text>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <Field label="End (UTC YYYY-MM-DD HH:MM)" required>
-                          <Controller
-                            control={control}
-                            name="endAt"
-                            rules={{ required: 'End time required' }}
-                            render={({ field: { onChange, value } }) => (
-                              <TextInput
-                                value={value}
-                                onChangeText={onChange}
-                                placeholder="2026-12-10 12:00"
-                                style={styles.input}
-                              />
-                            )}
-                          />
-                        </Field>
+                      <Pressable onPress={() => setBookingStep('details')}>
+                        <Text style={styles.editTimeLink}>Edit</Text>
+                      </Pressable>
+                    </View>
+
+                    <View style={styles.payHead}>
+                      <View style={styles.paySecurePill}>
+                        <ShieldCheck size={13} color={COLORS.greenText} />
+                        <Text style={styles.paySecureText}>Pre-Booking Checkout</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Lock size={11} color={COLORS.muted} />
+                        <Text style={styles.payLockNote}>Platform fee required</Text>
                       </View>
                     </View>
-                  )}
-                </View>
 
-                <Field label="Work description" required error={errors.description?.message}>
-                  <Controller
-                    control={control}
-                    name="description"
-                    rules={{ required: 'Work description is required' }}
-                    render={({ field: { onChange, value } }) => (
-                      <TextInput
-                        value={value}
-                        onChangeText={onChange}
-                        multiline
-                        numberOfLines={3}
-                        placeholder="Describe exact task & scope..."
-                        placeholderTextColor={COLORS.mutedLight}
-                        style={[styles.input, styles.textArea, errors.description && styles.inputInvalid]}
-                      />
-                    )}
-                  />
-                </Field>
+                    <Controller
+                      control={control}
+                      name="paymentMode"
+                      render={({ field: { onChange, value } }) => {
+                        const mode = value || 'platform_fee_only';
+                        return (
+                          <View style={styles.payOptGrid}>
+                            <Pressable
+                              onPress={() => onChange('platform_fee_only')}
+                              style={[styles.payOptCard, mode === 'platform_fee_only' && styles.payOptCardSelected]}
+                            >
+                              <View style={styles.payBadgeFee}>
+                                <Text style={styles.payBadgeFeeText}>Mandatory Minimum</Text>
+                              </View>
+                              <Text style={styles.payOptTitle}>Pay Platform Fee Only</Text>
+                              <Text style={styles.payOptPrice}>₹{platformFee.toLocaleString('en-IN')} now</Text>
+                              <Text style={styles.payOptSub}>
+                                ₹{serviceAmount.toLocaleString('en-IN')} due later
+                              </Text>
+                            </Pressable>
 
-                <View style={styles.switchRow}>
-                  <Text style={styles.switchLabel}>Allow rate negotiation</Text>
-                  <Controller
-                    control={control}
-                    name="allowNegotiation"
-                    render={({ field: { onChange, value } }) => (
-                      <Switch value={Boolean(value)} onValueChange={onChange} trackColor={{ true: COLORS.accent }} />
-                    )}
-                  />
-                </View>
+                            <Pressable
+                              onPress={() => onChange('full_advance')}
+                              style={[styles.payOptCard, mode === 'full_advance' && styles.payOptCardSelected]}
+                            >
+                              <View style={styles.payBadgeAdv}>
+                                <Text style={styles.payBadgeAdvText}>Optional · Zero Due</Text>
+                              </View>
+                              <Text style={styles.payOptTitle}>Full Advance Payment</Text>
+                              <Text style={styles.payOptPrice}>₹{fullAdvanceTotal.toLocaleString('en-IN')} now</Text>
+                              <Text style={styles.payOptSub}>
+                                ₹{serviceAmount.toLocaleString('en-IN')} + ₹{platformFee} fee
+                              </Text>
+                            </Pressable>
+                          </View>
+                        );
+                      }}
+                    />
 
-                <View style={styles.switchRow}>
-                  <Text style={styles.switchLabel}>Save mobile & address to profile</Text>
-                  <Controller
-                    control={control}
-                    name="saveToProfile"
-                    render={({ field: { onChange, value } }) => (
-                      <Switch value={Boolean(value)} onValueChange={onChange} trackColor={{ true: COLORS.accent }} />
-                    )}
-                  />
-                </View>
+                    <Controller
+                      control={control}
+                      name="paymentMethod"
+                      render={({ field: { onChange, value } }) => {
+                        const activeMethod = value || 'upi';
+                        return (
+                          <View style={styles.payMethodsRow}>
+                            {[
+                              { id: 'upi', label: 'UPI', Icon: Smartphone },
+                              { id: 'card', label: 'Card', Icon: CreditCard },
+                              { id: 'netbanking', label: 'Bank', Icon: Landmark },
+                              { id: 'wallet', label: 'Wallet', Icon: Wallet },
+                            ].map(({ id, label, Icon }) => {
+                              const selected = activeMethod === id;
+                              return (
+                                <Pressable
+                                  key={id}
+                                  onPress={() => onChange(id)}
+                                  style={[styles.payMethodChip, selected && styles.payMethodChipActive]}
+                                >
+                                  <Icon size={13} color={selected ? COLORS.white : COLORS.inkSoft} />
+                                  <Text style={[styles.payMethodText, selected && styles.payMethodTextActive]}>
+                                    {label}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        );
+                      }}
+                    />
+
+                    <Controller
+                      control={control}
+                      name="paymentAccount"
+                      render={({ field: { onChange, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          placeholder="Optional UPI ID / Card label (e.g. vijay@upi)"
+                          placeholderTextColor={COLORS.mutedLight}
+                          style={[styles.input, { marginBottom: 0 }]}
+                        />
+                      )}
+                    />
+
+                    {(() => {
+                      const m = watch('paymentMode') || 'platform_fee_only';
+                      const dueNow = m === 'full_advance' ? fullAdvanceTotal : platformFee;
+                      const dueLater = m === 'full_advance' ? 0 : serviceAmount;
+                      return (
+                        <View style={styles.paySummary}>
+                          <View style={styles.paySummaryRow}>
+                            <Text style={styles.paySumLbl}>Service Amount</Text>
+                            <Text style={styles.paySumVal}>₹{serviceAmount.toLocaleString('en-IN')}</Text>
+                          </View>
+                          <View style={styles.paySummaryRow}>
+                            <Text style={styles.paySumLbl}>Platform Fee (5%, ₹29–₹299)</Text>
+                            <Text style={styles.paySumVal}>₹{platformFee.toLocaleString('en-IN')}</Text>
+                          </View>
+                          <View style={[styles.paySummaryRow, styles.paySumTotalRow]}>
+                            <Text style={styles.paySumTotal}>Payable Now</Text>
+                            <Text style={styles.paySumTotal}>₹{dueNow.toLocaleString('en-IN')}</Text>
+                          </View>
+                          <View style={styles.paySummaryRow}>
+                            <Text style={styles.paySumMuted}>Balance After Work</Text>
+                            <Text style={styles.paySumMuted}>₹{dueLater.toLocaleString('en-IN')}</Text>
+                          </View>
+                        </View>
+                      );
+                    })()}
+                  </View>
+                )}
               </>
             )}
 
@@ -1223,27 +1436,66 @@ export default function ActionSheetModal({
               </>
             )}
 
-            <Pressable
-              disabled={submitting}
-              onPress={handleSubmit(onSubmit)}
-              style={({ pressed }) => [styles.submitBtn, pressed && { opacity: 0.85 }]}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color={COLORS.white} />
-              ) : (
+            {isBooking && bookingStep === 'details' ? (
+              <Pressable
+                onPress={async () => {
+                  const ok = await trigger(['contactPhone', 'city', 'startAt', 'endAt']);
+                  if (ok) setBookingStep('payment');
+                }}
+                style={({ pressed }) => [styles.submitBtn, pressed && { opacity: 0.85 }]}
+              >
                 <Text style={styles.submitBtnText}>
-                  {activeModal === 'auth/login'
-                    ? 'Sign in'
-                    : activeModal === 'auth/register'
-                    ? 'Create account'
-                    : isBooking
-                    ? 'Send booking request'
-                    : isPostOrListing
-                    ? 'Publish now'
-                    : 'Submit'}
+                  Continue to Payment (₹{platformFee.toLocaleString('en-IN')} min)
                 </Text>
-              )}
-            </Pressable>
+              </Pressable>
+            ) : isBooking && bookingStep === 'payment' ? (
+              <View style={styles.payBtnRow}>
+                <Pressable
+                  disabled={submitting}
+                  onPress={() => setBookingStep('details')}
+                  style={styles.backBtn}
+                >
+                  <Text style={styles.backBtnText}>Back</Text>
+                </Pressable>
+                <Pressable
+                  disabled={submitting}
+                  onPress={handleSubmit(onSubmit)}
+                  style={({ pressed }) => [styles.submitBtn, { flex: 1, marginTop: 0 }, pressed && { opacity: 0.85 }]}
+                >
+                  {submitting ? (
+                    <ActivityIndicator size="small" color={COLORS.white} />
+                  ) : (
+                    <Text style={styles.submitBtnText}>
+                      Pay ₹{(
+                        (watch('paymentMode') || 'platform_fee_only') === 'full_advance'
+                          ? fullAdvanceTotal
+                          : platformFee
+                      ).toLocaleString('en-IN')} & Book
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                disabled={submitting}
+                onPress={handleSubmit(onSubmit)}
+                style={({ pressed }) => [styles.submitBtn, pressed && { opacity: 0.85 }]}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color={COLORS.white} />
+                ) : (
+                  <Text style={styles.submitBtnText}>
+                    {activeModal === 'auth/login'
+                      ? 'Sign in'
+                      : activeModal === 'auth/register'
+                      ? 'Create account'
+                      : isPostOrListing
+                      ? 'Publish now'
+                      : 'Submit'}
+                  </Text>
+                )}
+              </Pressable>
+            )}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -1558,5 +1810,181 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 14.5,
     fontWeight: '800',
+  },
+  payBox: {
+    marginTop: 10,
+    backgroundColor: '#f5faef',
+    borderWidth: 1,
+    borderColor: '#cbe0bf',
+    borderRadius: RADII.lg,
+    padding: 12,
+    gap: 10,
+  },
+  payHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  paySecurePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.accentSoft,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  paySecureText: { fontSize: 11.5, fontWeight: '800', color: COLORS.greenText },
+  payLockNote: { fontSize: 11, fontWeight: '600', color: COLORS.muted },
+  payOptGrid: { flexDirection: 'row', gap: 8 },
+  payOptCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    padding: 10,
+    gap: 3,
+  },
+  payOptCardSelected: {
+    borderColor: COLORS.brand,
+    backgroundColor: '#f6fbf2',
+  },
+  payBadgeFee: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.amberBg,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  payBadgeFeeText: { fontSize: 9.5, fontWeight: '800', color: COLORS.amberText },
+  payBadgeAdv: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.greenHalo,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  payBadgeAdvText: { fontSize: 9.5, fontWeight: '800', color: COLORS.greenText },
+  payOptTitle: { fontSize: 12.5, fontWeight: '800', color: COLORS.ink, marginTop: 3 },
+  payOptPrice: { fontSize: 14.5, fontWeight: '800', color: COLORS.brand },
+  payOptSub: { fontSize: 11, color: COLORS.muted },
+  payMethodsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  payMethodChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  payMethodChipActive: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
+  payMethodText: { fontSize: 11.5, fontWeight: '700', color: COLORS.inkSoft },
+  payMethodTextActive: { color: COLORS.white },
+  paySummary: {
+    backgroundColor: '#ebf3e3',
+    borderRadius: RADII.sm,
+    padding: 10,
+    gap: 4,
+  },
+  paySummaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  paySumLbl: { fontSize: 12, color: COLORS.inkSoft },
+  paySumVal: { fontSize: 12, fontWeight: '700', color: COLORS.ink },
+  paySumTotalRow: {
+    marginTop: 4,
+    paddingTop: 5,
+    borderTopWidth: 1,
+    borderTopColor: '#c7dab9',
+  },
+  paySumTotal: { fontSize: 13.5, fontWeight: '800', color: COLORS.brand },
+  paySumMuted: { fontSize: 11.5, color: COLORS.muted },
+  stepBar: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.pill,
+    padding: 4,
+  },
+  stepPill: {
+    flex: 1,
+    borderRadius: RADII.pill,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  stepPillDone: {
+    backgroundColor: COLORS.greenHalo,
+  },
+  stepPillActive: {
+    backgroundColor: COLORS.brand,
+  },
+  stepPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  stepPillTextActive: {
+    color: COLORS.white,
+  },
+  extraToggleBtn: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surfaceTint,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    marginBottom: 10,
+  },
+  extraToggleText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.brand,
+  },
+  reviewMini: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.sm,
+    padding: 9,
+  },
+  reviewMiniTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  reviewMiniSub: {
+    fontSize: 11.5,
+    color: COLORS.muted,
+    marginTop: 1,
+  },
+  payBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  backBtn: {
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.white,
+    borderRadius: RADII.md,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  backBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.ink,
   },
 });

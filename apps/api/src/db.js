@@ -28,7 +28,9 @@ export async function connectDb(uri = process.env.MONGODB_URI, dbName = process.
    db.collection('posts').createIndex({location:'2dsphere'}),
    db.collection('posts').createIndex({status:1,created_at:-1,id:-1}),
    db.collection('reports').createIndex({status:1,created_at:-1,id:-1}),
-   db.collection('admin_action_logs').createIndex({created_at:-1,id:-1})
+   db.collection('admin_action_logs').createIndex({created_at:-1,id:-1}),
+   db.collection('payments').createIndex({id:1},{unique:true}),
+   db.collection('payments').createIndex({payer_id:1,created_at:-1})
   ]);
  } catch (error) { await client.close(); throw error; }
  return {db,client};

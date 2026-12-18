@@ -7,7 +7,7 @@ import DashboardShell from './dashboard-shell';
 import ModalDialog from './ui-dialog';
 import { FORM_RULES, FormField } from './form-kit';
 import Link from 'next/link';
-import { BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle, Plus, Search, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle, Plus, Search, Sparkles } from 'lucide-react';
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -245,6 +245,9 @@ export default function Manage({ token }) {
                         ₹{x.rate} <small>/ {x.rate_type}</small>
                       </strong>
                       <div className="row-actions">
+                        <Link href={`/skill/${encodeURIComponent(x.id)}`} className="button outline small" style={{ minBlockSize: '2rem', padding: '0.25rem 0.65rem' }}>
+                          Public page <ArrowUpRight size={13} aria-hidden="true" />
+                        </Link>
                         <button
                           type="button"
                           disabled={busy}
@@ -309,6 +312,9 @@ export default function Manage({ token }) {
                       </strong>
                       {x.can_manage && (
                         <div className="row-actions">
+                          <Link href={`/kaam/${encodeURIComponent(x.id)}`} className="button outline small" style={{ minBlockSize: '2rem', padding: '0.25rem 0.65rem' }}>
+                            Public page <ArrowUpRight size={13} aria-hidden="true" />
+                          </Link>
                           <button
                             type="button"
                             disabled={busy}

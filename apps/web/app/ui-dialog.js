@@ -71,6 +71,10 @@ export default function ModalDialog({
     if (!dialog) return;
 
     const handleCancel = (event) => {
+      if (dialog.querySelector('.calendar-popover')) {
+        event.preventDefault();
+        return;
+      }
       if (event.cancelable) {
         event.preventDefault();
         closeDialogWithAnimation(dialog);
@@ -85,6 +89,9 @@ export default function ModalDialog({
     // Fallback for browsers without native closedby="any" support
     let pressedOutside = false;
     const isOutside = (e) => {
+      if (e.target instanceof Node && dialog.contains(e.target) && e.target !== dialog) {
+        return false;
+      }
       const r = dialog.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };

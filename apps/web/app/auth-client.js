@@ -68,3 +68,19 @@ export async function apiFetch(url, options = {}) {
   }
   return result;
 }
+
+export async function readJsonResponse(res, fallbackMessage = 'Request failed') {
+  const raw = await res.text();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const clean = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/Cannot\s+(GET|POST|PUT|PATCH|DELETE)\s+\/api\/v1\/payments/i.test(clean)) {
+      throw Error(
+        'Payment endpoint not active on the running API server (HTTP 404). Restart @kaamsang/api with your updated code and MONGODB_URI.'
+      );
+    }
+    throw Error(clean.slice(0, 180) || `${fallbackMessage} (HTTP ${res.status})`);
+  }
+}
