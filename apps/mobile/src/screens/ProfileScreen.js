@@ -4,11 +4,13 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   Text,
@@ -24,6 +26,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  FileText,
   Heart,
   LogIn,
   LogOut,
@@ -32,23 +35,26 @@ import {
   Plus,
   RotateCcw,
   Server,
+  Share2,
   ShieldBan,
   Trash2,
+  UserCheck,
   UserPlus,
   X,
 } from 'lucide-react-native';
 import { apiRequest, friendlyError } from '../api/client';
 import { useApp } from '../context/AppContext';
-import { COLORS, COVER_PRESETS, QUICK_CATEGORIES, RADII } from '../theme';
+import { COVER_PRESETS, QUICK_CATEGORIES, RADII } from '../theme';
 import { MAX_CONTENT_WIDTH, useResponsive } from '../utils/responsive';
 import BrandHeader from '../components/BrandHeader';
 import AreaPickerModal from '../components/AreaPickerModal';
 import ActionSheetModal from '../components/ActionSheetModal';
+import GuestShowcaseCard from '../components/GuestShowcaseCard';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const QUICK_LANGUAGES = ['Hindi', 'English', 'Bhojpuri', 'Awadhi', 'Urdu'];
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const {
     token,
     me,
@@ -59,8 +65,12 @@ export default function ProfileScreen() {
     resetApiBase,
     showToast,
     triggerHaptic,
+    theme: COLORS,
+    setThemeModalOpen,
+    openPublicProfile,
   } = useApp();
   const { isCompact, horizontalPad } = useResponsive();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [refreshing, setRefreshing] = useState(false);
@@ -295,37 +305,41 @@ export default function ProfileScreen() {
         onOpenArea={() => setAreaModal(true)}
         onOpenAuth={() => setAuthModal('auth/login')}
         onOpenProfile={() => {}}
+        onOpenActivity={() => navigation?.navigate('Activity')}
       />
 
       {!token ? (
-        <ScrollView contentContainerStyle={styles.guestWrap}>
-          <Text style={styles.guestTitle}>Your KaamSang Identity</Text>
-          <Text style={styles.guestSub}>
-            Sign in or register to get your unique KS Member Code, upload your photo, manage skills, and book local help.
-          </Text>
-
-          <View style={styles.guestBtns}>
-            <Pressable onPress={() => setAuthModal('auth/login')} style={styles.primaryBtn}>
-              <LogIn size={16} color={COLORS.white} />
-              <Text style={styles.primaryBtnText}>Sign in</Text>
-            </Pressable>
-            <Pressable onPress={() => setAuthModal('auth/register')} style={styles.outlineBtn}>
-              <UserPlus size={16} color={COLORS.brand} />
-              <Text style={styles.outlineBtnText}>Create account</Text>
-            </Pressable>
-          </View>
-
-          <Pressable
-            onPress={() => {
-              setServerInput(apiBase);
-              setServerModal(true);
-            }}
-            style={styles.serverPill}
-          >
-            <Server size={14} color={COLORS.muted} />
-            <Text style={styles.serverPillText}>API Server: {apiBase}</Text>
-          </Pressable>
-        </ScrollView>
+        <GuestShowcaseCard
+          icon={UserCheck}
+          eyebrow="KAAMSANG IDENTITY"
+          title="Your KaamSang Member ID"
+          subtitle="Get your unique KS Member Code, showcase verified work experience, and receive direct local bookings."
+          highlights={[
+            'Instant KS Member Code auto-fills booking details everywhere',
+            'Upload profile photo, cover banner & weekly availability slots',
+            'Save favorite skilled workers & switch Light/Dark themes',
+          ]}
+          onSignIn={() => setAuthModal('auth/login')}
+          onRegister={() => setAuthModal('auth/register')}
+          footerSlot={
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+              <Pressable onPress={() => setThemeModalOpen(true)} style={styles.serverPill}>
+                <Palette size={14} color={COLORS.brand} />
+                <Text style={styles.serverPillText}>Theme Studio</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setServerInput(apiBase);
+                  setServerModal(true);
+                }}
+                style={styles.serverPill}
+              >
+                <Server size={14} color={COLORS.muted} />
+                <Text style={styles.serverPillText}>API Server: {apiBase}</Text>
+              </Pressable>
+            </View>
+          }
+        />
       ) : (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPad }]}
@@ -342,7 +356,7 @@ export default function ProfileScreen() {
           {/* Cover + Avatar Hero */}
           <View style={styles.heroCard}>
             <View style={[styles.coverBanner, { backgroundColor: presetColor }]}>
-              {me?.cover_url && !me.cover_url.startsWith('preset:') && (
+              {Boolean(me?.cover_url && !me.cover_url.startsWith('preset:')) && (
                 <Image source={{ uri: me.cover_url }} style={styles.coverImg} />
               )}
               <Pressable onPress={() => promptMedia('cover')} style={styles.coverBtn}>
@@ -394,6 +408,31 @@ export default function ProfileScreen() {
                 <View style={styles.strengthTrack}>
                   <View style={[styles.strengthFill, { width: `${strength}%` }]} />
                 </View>
+              </View>
+
+              <View style={styles.heroQuickRow}>
+                <Pressable
+                  onPress={() => openPublicProfile(me?.user_code || me?.id)}
+                  style={styles.heroQuickBtn}
+                >
+                  <UserCheck size={14} color={COLORS.brand} />
+                  <Text style={styles.heroQuickText}>Public profile</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    const code = me?.user_code || me?.id;
+                    if (!code) return;
+                    Share.share({
+                      message: `${me?.name || 'KaamSang Member'} (${code}) on KaamSang\nhttps://kaamsang.in/u/${encodeURIComponent(
+                        code
+                      )}`,
+                    }).catch(() => {});
+                  }}
+                  style={styles.heroQuickBtn}
+                >
+                  <Share2 size={14} color={COLORS.accent} />
+                  <Text style={styles.heroQuickText}>Share ID</Text>
+                </Pressable>
               </View>
             </View>
           </View>
@@ -482,7 +521,7 @@ export default function ProfileScreen() {
                           </ScrollView>
                         )}
                         <TextInput
-                          value={value}
+                          value={value ?? ''}
                           onChangeText={onChange}
                           multiline={name === 'bio'}
                           keyboardType={
@@ -712,6 +751,26 @@ export default function ProfileScreen() {
           {/* Account Footer Controls */}
           <View style={styles.footerControls}>
             <Pressable
+              onPress={() => setThemeModalOpen(true)}
+              style={styles.serverPill}
+            >
+              <Palette size={14} color={COLORS.brand} />
+              <Text style={styles.serverPillText}>Theme Studio</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                Linking.openURL(
+                  'https://github.com/Vijay18110/KaamSang/blob/main/docs/KaamSang_Business_Plan_and_Figma_Brief.pdf'
+                ).catch(() => {})
+              }
+              style={styles.serverPill}
+            >
+              <FileText size={14} color={COLORS.accent} />
+              <Text style={styles.serverPillText}>Business Plan PDF</Text>
+            </Pressable>
+
+            <Pressable
               onPress={() => {
                 setServerInput(apiBase);
                 setServerModal(true);
@@ -843,7 +902,8 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(COLORS) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   scrollContent: {
     width: '100%',
@@ -888,12 +948,15 @@ const styles = StyleSheet.create({
   },
   outlineBtnText: { color: COLORS.brand, fontSize: 14, fontWeight: '800' },
   heroCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADII.xl,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
     overflow: 'hidden',
-    marginBottom: 10,
+    marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.28 : 0.06,
+    shadowRadius: 16,
+    elevation: 4,
   },
   coverBanner: { height: 96, position: 'relative', justifyContent: 'flex-start', alignItems: 'flex-end', padding: 10 },
   coverImg: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
@@ -906,7 +969,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  coverBtnText: { fontSize: 11.5, fontWeight: '700', color: COLORS.ink },
+  coverBtnText: { fontSize: 11.5, fontWeight: '700', color: '#1e293b' },
   heroBody: { padding: 14 },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -36 },
   avatarCircle: {
@@ -915,7 +978,7 @@ const styles = StyleSheet.create({
     borderRadius: 37,
     backgroundColor: COLORS.brand,
     borderWidth: 3,
-    borderColor: COLORS.white,
+    borderColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -932,7 +995,7 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: COLORS.brandDark,
     borderWidth: 2,
-    borderColor: COLORS.white,
+    borderColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -959,24 +1022,25 @@ const styles = StyleSheet.create({
   presetChipActive: { borderColor: COLORS.accent },
   presetChipText: { color: COLORS.white, fontSize: 11.5, fontWeight: '700' },
   tabPill: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.pill,
     paddingHorizontal: 13,
     paddingVertical: 7,
     marginRight: 7,
   },
-  tabPillActive: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
+  tabPillActive: { backgroundColor: COLORS.brand },
   tabText: { fontSize: 12, fontWeight: '700', color: COLORS.inkSoft },
   tabTextActive: { color: COLORS.white },
   sectionCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 15,
     marginBottom: 14,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.25 : 0.05,
+    shadowRadius: 14,
+    elevation: 3,
   },
   fieldLabel: { fontSize: 12, fontWeight: '700', color: COLORS.inkSoft, marginBottom: 4 },
   input: {
@@ -1052,9 +1116,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.pill,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1064,9 +1126,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#fff1f1',
-    borderWidth: 1,
-    borderColor: '#f3c5c5',
+    backgroundColor: COLORS.redHalo,
     borderRadius: RADII.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -1099,7 +1159,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
     alignItems: 'center',
@@ -1132,7 +1192,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
     borderRadius: RADII.md,
@@ -1140,5 +1200,28 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   resetServerText: { fontSize: 13, fontWeight: '700', color: COLORS.brand },
+  heroQuickRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  heroQuickBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.surfaceTint,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  heroQuickText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
   modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
-});
+  });
+}

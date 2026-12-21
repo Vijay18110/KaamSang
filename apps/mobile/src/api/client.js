@@ -21,7 +21,8 @@ function extractHost(candidate) {
 
 function getExpoDevHost() {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return extractHost(window.location?.hostname);
+    const h = window.location?.hostname;
+    if (h) return h;
   }
   const candidates = [
     Constants.expoConfig?.hostUri,

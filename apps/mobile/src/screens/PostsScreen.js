@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,6 +15,7 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import {
   Briefcase,
+  ClipboardList,
   Edit3,
   MapPin,
   PauseCircle,
@@ -26,15 +27,17 @@ import {
 } from 'lucide-react-native';
 import { apiRequest, friendlyError } from '../api/client';
 import { useApp } from '../context/AppContext';
-import { COLORS, QUICK_CATEGORIES, RADII } from '../theme';
+import { QUICK_CATEGORIES, RADII } from '../theme';
 import { MAX_CONTENT_WIDTH, useResponsive } from '../utils/responsive';
 import BrandHeader from '../components/BrandHeader';
 import AreaPickerModal from '../components/AreaPickerModal';
 import ActionSheetModal from '../components/ActionSheetModal';
+import GuestShowcaseCard from '../components/GuestShowcaseCard';
 
 export default function PostsScreen({ navigation }) {
-  const { token, showToast } = useApp();
+  const { token, showToast, theme: COLORS } = useApp();
   const { horizontalPad } = useResponsive();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [listings, setListings] = useState([]);
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -151,16 +154,23 @@ export default function PostsScreen({ navigation }) {
         onOpenArea={() => setAreaModal(true)}
         onOpenAuth={() => setActionModal('auth/login')}
         onOpenProfile={() => navigation.navigate('Profile')}
+        onOpenActivity={() => navigation.navigate('Activity')}
       />
 
       {!token ? (
-        <View style={styles.guestBox}>
-          <Text style={styles.guestTitle}>Manage your skills & kaam posts</Text>
-          <Text style={styles.guestSub}>Sign in to create, edit, pause, or reopen your skills and kaam posts.</Text>
-          <Pressable onPress={() => setActionModal('auth/login')} style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>Sign in to continue</Text>
-          </Pressable>
-        </View>
+        <GuestShowcaseCard
+          icon={ClipboardList}
+          eyebrow="MY LISTINGS & WORK"
+          title="Manage skills & kaam posts"
+          subtitle="Publish your craft skills or post local work openings, pause listings anytime, and update rates in seconds."
+          highlights={[
+            'Post hourly, daily, project, or monthly work with pincode accuracy',
+            'Add multiple skills with service areas and daily/project rates',
+            'One-tap pause, resume, or edit from anywhere',
+          ]}
+          onSignIn={() => setActionModal('auth/login')}
+          onRegister={() => setActionModal('auth/register')}
+        />
       ) : (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPad }]}
@@ -433,7 +443,8 @@ export default function PostsScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(COLORS) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   scrollContent: {
     width: '100%',
@@ -458,9 +469,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.pill,
     paddingHorizontal: 11,
     paddingVertical: 7,
@@ -473,24 +482,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: 15,
     paddingHorizontal: 12,
     marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.2 : 0.04,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  searchInput: { flex: 1, fontSize: 13.5, color: COLORS.ink, paddingVertical: 9 },
+  searchInput: { flex: 1, fontSize: 13.5, color: COLORS.ink, paddingVertical: 10 },
   tabRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   tabPill: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.pill,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  tabPillActive: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
+  tabPillActive: { backgroundColor: COLORS.brand },
   tabText: { fontSize: 12, fontWeight: '700', color: COLORS.inkSoft },
   tabTextActive: { color: COLORS.white },
   section: { marginBottom: 18 },
@@ -498,12 +508,15 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 15.5, fontWeight: '800', color: COLORS.ink },
   emptySmall: { fontSize: 13, color: COLORS.muted },
   card: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.lg,
-    padding: 13,
-    marginBottom: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.24 : 0.05,
+    shadowRadius: 14,
+    elevation: 3,
   },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   catBadge: {
@@ -610,4 +623,5 @@ const styles = StyleSheet.create({
   },
   inputInvalid: { borderColor: COLORS.redDot },
   errText: { color: COLORS.redText, fontSize: 11.5, marginTop: 3 },
-});
+  });
+}

@@ -31,11 +31,12 @@ import {
 } from 'lucide-react-native';
 import { apiRequest, friendlyError } from '../api/client';
 import { useApp } from '../context/AppContext';
-import { COLORS, RADII } from '../theme';
+import { COLORS as DEFAULT_COLORS, RADII } from '../theme';
 import { formatLocalDateTime, formatTimeAgo, MAX_CONTENT_WIDTH, useResponsive } from '../utils/responsive';
 import BrandHeader from '../components/BrandHeader';
 import AreaPickerModal from '../components/AreaPickerModal';
 import ActionSheetModal from '../components/ActionSheetModal';
+import GuestShowcaseCard from '../components/GuestShowcaseCard';
 
 const ALERT_LABELS = {
   booking_request: 'New booking request',
@@ -53,23 +54,24 @@ const ALERT_LABELS = {
   organization_invitation_response: 'Team invitation response',
 };
 
-function getStatusStyle(status) {
+function getStatusStyle(status, t = DEFAULT_COLORS) {
   const s = String(status || '').toLowerCase();
   if (['confirmed', 'completed', 'accepted', 'shortlisted', 'offered'].includes(s)) {
-    return { bg: COLORS.greenHalo, text: COLORS.greenText };
+    return { bg: t.greenHalo, text: t.greenText };
   }
   if (['declined', 'cancelled', 'rejected', 'withdrawn'].includes(s)) {
-    return { bg: COLORS.redHalo, text: COLORS.redText };
+    return { bg: t.redHalo, text: t.redText };
   }
   if (['negotiating', 'in_progress', 'viewed'].includes(s)) {
-    return { bg: COLORS.amberBg, text: COLORS.amberText };
+    return { bg: t.amberBg, text: t.amberText };
   }
-  return { bg: COLORS.surfaceTint, text: COLORS.brand };
+  return { bg: t.surfaceTint, text: t.brand };
 }
 
 export default function ActivityScreen({ navigation }) {
-  const { token, me, showToast, refreshUnreadCount, copyMemberCode } = useApp();
+  const { token, me, showToast, refreshUnreadCount, copyMemberCode, theme: COLORS } = useApp();
   const { horizontalPad } = useResponsive();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [data, setData] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -247,15 +249,19 @@ export default function ActivityScreen({ navigation }) {
       />
 
       {!token ? (
-        <View style={styles.guestBox}>
-          <Text style={styles.guestTitle}>Track bookings & messages</Text>
-          <Text style={styles.guestSub}>
-            Sign in to view your bookings, live chat threads, applications, contact requests, and alerts.
-          </Text>
-          <Pressable onPress={() => setAuthModal('auth/login')} style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>Sign in to continue</Text>
-          </Pressable>
-        </View>
+        <GuestShowcaseCard
+          icon={CalendarCheck}
+          eyebrow="LIVE ACTIVITY HUB"
+          title="Track bookings & payments"
+          subtitle="Manage upcoming bookings, negotiate rates in real time, and track platform fee & balance receipts."
+          highlights={[
+            'Live 1-on-1 chat & counteroffer proposals with members',
+            'Instant fee receipts & one-tap balance settlement',
+            'Real-time job application & contact request updates',
+          ]}
+          onSignIn={() => setAuthModal('auth/login')}
+          onRegister={() => setAuthModal('auth/register')}
+        />
       ) : (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPad }]}
@@ -384,7 +390,7 @@ export default function ActivityScreen({ navigation }) {
                     <Text style={styles.emptySmall}>No bookings found.</Text>
                   ) : (
                     filteredBookings.map((x) => {
-                      const badge = getStatusStyle(x.status);
+                      const badge = getStatusStyle(x.status, COLORS);
                       const canRespond =
                         (x.requested_by === x.worker_id ? x.customer_id === me?.id : x.worker_id === me?.id) &&
                         x.status === 'requested';
@@ -613,7 +619,7 @@ export default function ActivityScreen({ navigation }) {
                     <Text style={styles.emptySmall}>No applications found.</Text>
                   ) : (
                     filteredApps.map((x) => {
-                      const badge = getStatusStyle(x.status);
+                      const badge = getStatusStyle(x.status, COLORS);
                       return (
                         <View key={x.id} style={styles.rowCard}>
                           <View style={styles.rowTop}>
@@ -693,7 +699,7 @@ export default function ActivityScreen({ navigation }) {
                     <Text style={styles.emptySmall}>No contact requests found.</Text>
                   ) : (
                     filteredContacts.map((x) => {
-                      const badge = getStatusStyle(x.status);
+                      const badge = getStatusStyle(x.status, COLORS);
                       return (
                         <View key={x.id} style={styles.rowCard}>
                           <View style={styles.rowTop}>
@@ -1071,7 +1077,8 @@ export default function ActivityScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(COLORS) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   scrollContent: {
     width: '100%',
@@ -1084,19 +1091,21 @@ const styles = StyleSheet.create({
   kpiRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   kpiCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.md,
-    paddingVertical: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    paddingVertical: 12,
     paddingHorizontal: 10,
     alignItems: 'center',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.25 : 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
   kpiCardHighlight: {
-    backgroundColor: COLORS.surfaceTint,
-    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.accentSoft,
   },
-  kpiNum: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
+  kpiNum: { fontSize: 19, fontWeight: '800', color: COLORS.ink },
   kpiLabel: { fontSize: 11, fontWeight: '700', color: COLORS.muted, marginTop: 2 },
   guestBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   guestTitle: { fontSize: 20, fontWeight: '800', color: COLORS.ink },
@@ -1105,24 +1114,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: 15,
     paddingHorizontal: 12,
     marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.2 : 0.04,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  searchInput: { flex: 1, fontSize: 13.5, color: COLORS.ink, paddingVertical: 9 },
+  searchInput: { flex: 1, fontSize: 13.5, color: COLORS.ink, paddingVertical: 10 },
   tabPill: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.pill,
     paddingHorizontal: 13,
     paddingVertical: 7,
     marginRight: 7,
   },
-  tabPillActive: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
+  tabPillActive: { backgroundColor: COLORS.brand },
   tabPillText: { fontSize: 12, fontWeight: '700', color: COLORS.inkSoft },
   tabPillTextActive: { color: COLORS.white },
   section: { marginBottom: 18 },
@@ -1133,14 +1143,17 @@ const styles = StyleSheet.create({
   linkBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.greenText },
   emptySmall: { fontSize: 13, color: COLORS.muted, marginBottom: 8 },
   rowCard: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.md,
-    padding: 13,
-    marginBottom: 9,
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 11,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.24 : 0.05,
+    shadowRadius: 14,
+    elevation: 3,
   },
-  unreadCard: { borderColor: COLORS.accent, backgroundColor: '#f6fbf2' },
+  unreadCard: { backgroundColor: COLORS.accentSoft },
   rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1393,4 +1406,5 @@ const styles = StyleSheet.create({
   methodChipTextActive: {
     color: COLORS.white,
   },
-});
+  });
+}

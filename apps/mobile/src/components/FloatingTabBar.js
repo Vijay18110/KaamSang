@@ -1,8 +1,8 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Compass, Activity, ClipboardList, Building2, User } from 'lucide-react-native';
-import { COLORS, RADII } from '../theme';
+import { Activity, Building2, ClipboardList, Compass, User } from 'lucide-react-native';
+import { RADII } from '../theme';
 import { useApp } from '../context/AppContext';
 import { useResponsive } from '../utils/responsive';
 
@@ -14,18 +14,8 @@ const ICONS = {
   Profile: User,
 };
 
-function TabButton({ routeName, label, focused, badgeCount, isCompact, onPress }) {
+function TabButton({ routeName, label, focused, badgeCount, isCompact, theme, styles, onPress }) {
   const Icon = ICONS[routeName] || Compass;
-  const scale = useRef(new Animated.Value(focused ? 1 : 0.94)).current;
-
-  useEffect(() => {
-    Animated.spring(scale, {
-      toValue: focused ? 1.06 : 0.96,
-      useNativeDriver: Platform.OS !== 'web',
-      tension: 140,
-      friction: 11,
-    }).start();
-  }, [focused, scale]);
 
   return (
     <Pressable
@@ -34,22 +24,20 @@ function TabButton({ routeName, label, focused, badgeCount, isCompact, onPress }
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
     >
-      {focused && <View style={styles.spotlightBeam} />}
-      <Animated.View
+      <View
         style={[
           styles.iconWrap,
           isCompact && styles.iconWrapCompact,
           focused && styles.iconWrapActive,
-          { transform: [{ scale }] },
         ]}
       >
-        <Icon size={isCompact ? 16 : 18} color={focused ? COLORS.white : 'rgba(232, 242, 232, 0.72)'} />
+        <Icon size={isCompact ? 17 : 19} color={focused ? '#ffffff' : 'rgba(235, 238, 252, 0.68)'} />
         {badgeCount > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{badgeCount > 9 ? '9+' : badgeCount}</Text>
           </View>
         )}
-      </Animated.View>
+      </View>
       <Text
         style={[styles.label, isCompact && styles.labelCompact, focused && styles.labelActive]}
         numberOfLines={1}
@@ -57,14 +45,16 @@ function TabButton({ routeName, label, focused, badgeCount, isCompact, onPress }
       >
         {label}
       </Text>
+      {focused && <View style={styles.activeDot} />}
     </Pressable>
   );
 }
 
 export default function FloatingTabBar({ state, descriptors, navigation }) {
   const insets = useSafeAreaInsets();
-  const { triggerHaptic, unreadCount } = useApp();
+  const { triggerHaptic, unreadCount, theme } = useApp();
   const { isCompact } = useResponsive();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
 
   return (
     <View
@@ -101,6 +91,8 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
               focused={focused}
               badgeCount={route.name === 'Activity' ? unreadCount : 0}
               isCompact={isCompact}
+              theme={theme}
+              styles={styles}
               onPress={onPress}
             />
           );
@@ -110,103 +102,102 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  outer: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 0,
-    alignItems: 'center',
-  },
-  outerCompact: {
-    left: 8,
-    right: 8,
-  },
-  pillBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    width: '100%',
-    maxWidth: 500,
-    backgroundColor: 'rgba(25, 55, 43, 0.97)',
-    borderRadius: RADII.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 196, 93, 0.28)',
-    shadowColor: '#0e241b',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
-    elevation: 14,
-  },
-  pillBarCompact: {
-    paddingHorizontal: 4,
-    paddingVertical: 6,
-  },
-  tabBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 3,
-    position: 'relative',
-  },
-  spotlightBeam: {
-    position: 'absolute',
-    top: -6,
-    width: 24,
-    height: 3,
-    borderRadius: 99,
-    backgroundColor: '#9ee067',
-  },
-  iconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  iconWrapCompact: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-  },
-  iconWrapActive: {
-    backgroundColor: 'rgba(110, 163, 69, 0.34)',
-    borderWidth: 1,
-    borderColor: 'rgba(158, 224, 103, 0.5)',
-  },
-  badge: {
-    position: 'absolute',
-    top: -3,
-    right: -5,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: COLORS.redDot,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1.5,
-    borderColor: COLORS.brandDark,
-  },
-  badgeText: {
-    color: COLORS.white,
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  label: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '600',
-    color: 'rgba(232, 242, 232, 0.72)',
-  },
-  labelCompact: {
-    fontSize: 9.5,
-  },
-  labelActive: {
-    color: COLORS.white,
-    fontWeight: '800',
-  },
-});
+function makeStyles(t) {
+  return StyleSheet.create({
+    outer: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      bottom: 0,
+      alignItems: 'center',
+    },
+    outerCompact: {
+      left: 10,
+      right: 10,
+    },
+    pillBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      width: '100%',
+      maxWidth: 480,
+      backgroundColor: t.dockBg,
+      borderRadius: 28,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.14)',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.36,
+      shadowRadius: 22,
+      elevation: 18,
+    },
+    pillBarCompact: {
+      paddingHorizontal: 6,
+      paddingVertical: 7,
+    },
+    tabBtn: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 2,
+      position: 'relative',
+    },
+    iconWrap: {
+      width: 38,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    iconWrapCompact: {
+      width: 34,
+      height: 30,
+      borderRadius: 15,
+    },
+    iconWrapActive: {
+      backgroundColor: t.brand,
+    },
+    badge: {
+      position: 'absolute',
+      top: -3,
+      right: -3,
+      minWidth: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: t.redDot,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 3,
+      borderWidth: 1.5,
+      borderColor: t.dockBg,
+    },
+    badgeText: {
+      color: '#ffffff',
+      fontSize: 9,
+      fontWeight: '800',
+    },
+    label: {
+      marginTop: 3,
+      fontSize: 10,
+      fontWeight: '600',
+      color: 'rgba(235, 238, 252, 0.68)',
+    },
+    labelCompact: {
+      fontSize: 9.5,
+    },
+    labelActive: {
+      color: '#ffffff',
+      fontWeight: '800',
+    },
+    activeDot: {
+      marginTop: 2,
+      width: 14,
+      height: 2.5,
+      borderRadius: 99,
+      backgroundColor: t.accent,
+    },
+  });
+}

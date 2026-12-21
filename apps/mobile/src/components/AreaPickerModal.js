@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,11 +12,12 @@ import {
   View,
 } from 'react-native';
 import { Crosshair, Globe, MapPin, X } from 'lucide-react-native';
-import { COLORS, QUICK_CITIES, RADII, RADIUS_OPTIONS } from '../theme';
+import { QUICK_CITIES, RADII, RADIUS_OPTIONS } from '../theme';
 import { useApp } from '../context/AppContext';
 
 export default function AreaPickerModal({ visible, onClose }) {
-  const { area, updateArea, detectGpsLocation, locating } = useApp();
+  const { area, updateArea, detectGpsLocation, locating, theme: COLORS } = useApp();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [city, setCity] = useState(area?.city || '');
   const [locality, setLocality] = useState(area?.locality || '');
   const [radiusKm, setRadiusKm] = useState(Number(area?.radiusKm || 10));
@@ -158,7 +159,8 @@ export default function AreaPickerModal({ visible, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(COLORS) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(14, 34, 24, 0.48)',
@@ -300,4 +302,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
-});
+  });
+}

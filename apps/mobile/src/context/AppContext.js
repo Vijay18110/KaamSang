@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
@@ -15,8 +15,10 @@ import {
   setApiBase as saveApiBase,
   setSessionChangeListener,
 } from '../api/client';
+import { getThemePalette } from '../theme';
 
 const AREA_STORAGE_KEY = 'ks_area_v1';
+const THEME_STORAGE_KEY = 'ks_theme_preset_v1';
 const DEFAULT_AREA = {
   city: 'Lucknow',
   locality: 'Gomti Nagar',
@@ -34,10 +36,15 @@ export function AppProvider({ children }) {
   const [savedIds, setSavedIds] = useState(new Set());
   const [area, setAreaState] = useState(DEFAULT_AREA);
   const [apiBase, setApiBaseState] = useState(getApiBase());
+  const [themePresetId, setThemePresetId] = useState('pulse');
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [publicProfileTarget, setPublicProfileTarget] = useState(null);
   const [toast, setToast] = useState(null);
   const [locating, setLocating] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const toastTimerRef = useRef(null);
+
+  const theme = useMemo(() => getThemePalette(themePresetId), [themePresetId]);
 
   const triggerHaptic = useCallback((kind = 'light') => {
     if (Platform.OS === 'web') return;
@@ -111,12 +118,16 @@ export function AppProvider({ children }) {
     });
 
     (async () => {
-      const [resolvedBase, storedToken, storedArea] = await Promise.all([
+      const [resolvedBase, storedToken, storedArea, storedTheme] = await Promise.all([
         initApiBase(),
         getAccessToken(),
         AsyncStorage.getItem(AREA_STORAGE_KEY).catch(() => null),
+        AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null),
       ]);
       setApiBaseState(resolvedBase);
+      if (storedTheme) {
+        setThemePresetId(storedTheme);
+      }
       if (storedArea) {
         try {
           const parsed = JSON.parse(storedArea);
@@ -130,6 +141,45 @@ export function AppProvider({ children }) {
       setReady(true);
     })();
   }, [refreshMe]);
+
+  const setThemePreset = useCallback(
+    async (nextId) => {
+      setThemePresetId(nextId);
+      triggerHaptic('light');
+      await AsyncStorage.setItem(THEME_STORAGE_KEY, nextId).catch(() => {});
+    },
+    [triggerHaptic]
+  );
+
+  const toggleColorScheme = useCallback(async () => {
+    const nextMap = {
+      pulse: 'pulse-dark',
+      'pulse-dark': 'pulse',
+      kaamsang: 'midnight',
+      midnight: 'kaamsang',
+    };
+    const next = nextMap[themePresetId] || (theme.colorScheme === 'dark' ? 'pulse' : 'pulse-dark');
+    await setThemePreset(next);
+  }, [setThemePreset, theme.colorScheme, themePresetId]);
+
+  const openPublicProfile = useCallback(
+    (identifier, options = {}) => {
+      if (!identifier) return;
+      triggerHaptic('light');
+      setPublicProfileTarget({
+        id: String(identifier).trim(),
+        initialTab: options.initialTab || 'overview',
+        onBookItem: options.onBookItem || null,
+        onApplyItem: options.onApplyItem || null,
+        onContactItem: options.onContactItem || null,
+      });
+    },
+    [triggerHaptic]
+  );
+
+  const closePublicProfile = useCallback(() => {
+    setPublicProfileTarget(null);
+  }, []);
 
   const updateArea = useCallback(
     async (nextArea) => {
@@ -212,7 +262,7 @@ export function AppProvider({ children }) {
   const toggleSaveListing = useCallback(
     async (item) => {
       if (!token) {
-        showToast('Sign in first to save skills.', 'info');
+        showToast('Sign in first to save items.', 'info');
         return false;
       }
       const isSaved = savedIds.has(item.id);
@@ -228,7 +278,7 @@ export function AppProvider({ children }) {
           else next.add(item.id);
           return next;
         });
-        showToast(isSaved ? 'Removed from saved skills' : 'Saved skill to profile');
+        showToast(isSaved ? 'Removed from saved' : 'Saved to profile');
         return true;
       } catch (err) {
         showToast(friendlyError(err), 'error');
@@ -274,6 +324,10 @@ export function AppProvider({ children }) {
         area,
         savedIds,
         apiBase,
+        theme,
+        themePresetId,
+        themeModalOpen,
+        publicProfileTarget,
         toast,
         locating,
         unreadCount,
@@ -281,6 +335,11 @@ export function AppProvider({ children }) {
         triggerHaptic,
         refreshMe,
         refreshUnreadCount,
+        setThemePreset,
+        toggleColorScheme,
+        setThemeModalOpen,
+        openPublicProfile,
+        closePublicProfile,
         updateArea,
         detectGpsLocation,
         signOut,

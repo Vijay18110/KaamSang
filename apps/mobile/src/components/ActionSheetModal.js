@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -31,7 +31,7 @@ import {
 } from 'lucide-react-native';
 import { apiRequest, friendlyError, lookupMemberByCode, saveSession, searchMembers } from '../api/client';
 import { useApp } from '../context/AppContext';
-import { COLORS, QUICK_CATEGORIES, RADII } from '../theme';
+import { QUICK_CATEGORIES, RADII } from '../theme';
 import { formatLocalDateTime, useResponsive } from '../utils/responsive';
 
 const fmtUtc = (d) => d.toISOString().slice(0, 16).replace('T', ' ');
@@ -85,14 +85,15 @@ function normalizePhone(v) {
 }
 
 function Field({ label, error, required, children }) {
+  const { theme } = useApp();
   return (
-    <View style={styles.fieldWrap}>
-      <Text style={styles.fieldLabel}>
+    <View style={{ marginBottom: 10 }}>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.inkSoft, marginBottom: 4 }}>
         {label}
-        {required ? <Text style={{ color: COLORS.redText }}> *</Text> : null}
+        {required ? <Text style={{ color: theme.redText }}> *</Text> : null}
       </Text>
       {children}
-      {!!error && <Text style={styles.fieldError}>{error}</Text>}
+      {!!error && <Text style={{ color: theme.redText, fontSize: 11.5, marginTop: 3 }}>{error}</Text>}
     </View>
   );
 }
@@ -104,8 +105,9 @@ export default function ActionSheetModal({
   onClose,
   onSuccess,
 }) {
-  const { me, area, refreshMe, showToast } = useApp();
+  const { me, area, refreshMe, showToast, theme: COLORS } = useApp();
   const { isCompact } = useResponsive();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [authMode, setAuthMode] = useState('auth/login');
   const [showPassword, setShowPassword] = useState(false);
   const [showCustomTime, setShowCustomTime] = useState(false);
@@ -713,7 +715,7 @@ export default function ActionSheetModal({
                             {me?.user_code ? `Your ID: ${me.user_code}` : 'Member Code Lookup'}
                           </Text>
                         </View>
-                        {me?.phone && (me?.city || me?.address) && (
+                        {Boolean(me?.phone && (me?.city || me?.address)) && (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                             <CheckCircle2 size={13} color={COLORS.greenText} />
                             <Text style={styles.okTiny}>Profile ready</Text>
@@ -1503,7 +1505,8 @@ export default function ActionSheetModal({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(COLORS) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(14, 34, 24, 0.48)',
@@ -1987,4 +1990,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.ink,
   },
-});
+  });
+}

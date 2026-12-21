@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
@@ -6,8 +6,10 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertCircle, CheckCircle2 } from 'lucide-react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
-import { COLORS, RADII } from './src/theme';
+import { RADII } from './src/theme';
 import FloatingTabBar from './src/components/FloatingTabBar';
+import PublicProfileModal from './src/components/PublicProfileModal';
+import ThemeModal from './src/components/ThemeModal';
 import ExploreScreen from './src/screens/ExploreScreen';
 import ActivityScreen from './src/screens/ActivityScreen';
 import PostsScreen from './src/screens/PostsScreen';
@@ -17,17 +19,22 @@ import ProfileScreen from './src/screens/ProfileScreen';
 const Tab = createBottomTabNavigator();
 
 function ToastBanner() {
-  const { toast } = useApp();
+  const { toast, theme } = useApp();
   const insets = useSafeAreaInsets();
   if (!toast) return null;
   const isErr = toast.tone === 'error';
   return (
-    <View pointerEvents="none" style={[styles.toastWrap, { top: insets.top + 62 }]}>
-      <View style={[styles.toast, isErr && styles.toastErr]}>
+    <View pointerEvents="none" style={[styles.toastWrap, { bottom: Math.max(insets.bottom, 10) + 74 }]}>
+      <View
+        style={[
+          styles.toast,
+          { backgroundColor: isErr ? '#9f1239' : theme.dockBg, borderColor: theme.brand },
+        ]}
+      >
         {isErr ? (
-          <AlertCircle size={16} color={COLORS.white} />
+          <AlertCircle size={16} color="#ffffff" />
         ) : (
-          <CheckCircle2 size={16} color="#9ee067" />
+          <CheckCircle2 size={16} color={theme.greenDot} />
         )}
         <Text style={styles.toastText}>{toast.message}</Text>
       </View>
@@ -36,10 +43,34 @@ function ToastBanner() {
 }
 
 function RootShell() {
+  const { theme } = useApp();
+  const isDark = theme.colorScheme === 'dark';
+
+  const navTheme = useMemo(
+    () => ({
+      dark: isDark,
+      colors: {
+        primary: theme.brand,
+        background: theme.cream,
+        card: theme.topbarBg,
+        text: theme.ink,
+        border: theme.border,
+        notification: theme.redDot,
+      },
+      fonts: {
+        regular: { fontFamily: 'System', fontWeight: '400' },
+        medium: { fontFamily: 'System', fontWeight: '500' },
+        bold: { fontFamily: 'System', fontWeight: '700' },
+        heavy: { fontFamily: 'System', fontWeight: '800' },
+      },
+    }),
+    [isDark, theme]
+  );
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar style="dark" backgroundColor={COLORS.cream} />
-      <NavigationContainer>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.cream }]} edges={['top']}>
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={theme.topbarBg} />
+      <NavigationContainer theme={navTheme}>
         <Tab.Navigator
           tabBar={(props) => <FloatingTabBar {...props} />}
           screenOptions={{ headerShown: false }}
@@ -51,6 +82,8 @@ function RootShell() {
           <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Profile' }} />
         </Tab.Navigator>
       </NavigationContainer>
+      <PublicProfileModal />
+      <ThemeModal />
       <ToastBanner />
     </SafeAreaView>
   );
@@ -69,7 +102,6 @@ export default function App() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: COLORS.cream,
   },
   toastWrap: {
     position: 'absolute',
@@ -84,25 +116,19 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     maxWidth: 520,
-    backgroundColor: COLORS.brandDark,
     borderRadius: RADII.md,
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderWidth: 1,
-    borderColor: 'rgba(158, 224, 103, 0.35)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.25,
     shadowRadius: 12,
     elevation: 12,
   },
-  toastErr: {
-    backgroundColor: '#9f1239',
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-  },
   toastText: {
     flex: 1,
-    color: COLORS.white,
+    color: '#ffffff',
     fontSize: 13,
     fontWeight: '700',
   },

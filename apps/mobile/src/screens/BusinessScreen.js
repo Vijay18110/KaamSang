@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,15 +15,17 @@ import {
 import { Building2, Copy, Edit3, Mail, Plus, Search, Users, X } from 'lucide-react-native';
 import { apiRequest, friendlyError, searchMembers } from '../api/client';
 import { useApp } from '../context/AppContext';
-import { COLORS, RADII } from '../theme';
+import { RADII } from '../theme';
 import { MAX_CONTENT_WIDTH, useResponsive } from '../utils/responsive';
 import BrandHeader from '../components/BrandHeader';
 import AreaPickerModal from '../components/AreaPickerModal';
 import ActionSheetModal from '../components/ActionSheetModal';
+import GuestShowcaseCard from '../components/GuestShowcaseCard';
 
 export default function BusinessScreen({ navigation }) {
-  const { token, showToast, copyMemberCode } = useApp();
+  const { token, showToast, copyMemberCode, theme: COLORS } = useApp();
   const { horizontalPad } = useResponsive();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [orgs, setOrgs] = useState([]);
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -154,18 +156,23 @@ export default function BusinessScreen({ navigation }) {
         onOpenArea={() => setAreaModal(true)}
         onOpenAuth={() => setAuthModal('auth/login')}
         onOpenProfile={() => navigation.navigate('Profile')}
+        onOpenActivity={() => navigation.navigate('Activity')}
       />
 
       {!token ? (
-        <View style={styles.guestBox}>
-          <Text style={styles.guestTitle}>Business & Hiring Teams</Text>
-          <Text style={styles.guestSub}>
-            Sign in to create organizations and invite hiring managers by Name or KS Member Code.
-          </Text>
-          <Pressable onPress={() => setAuthModal('auth/login')} style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>Sign in to continue</Text>
-          </Pressable>
-        </View>
+        <GuestShowcaseCard
+          icon={Building2}
+          eyebrow="TEAMS & ORGANIZATIONS"
+          title="Business & Hiring Teams"
+          subtitle="Create shop, dairy, contractor, or company profiles and collaborate with managers across local branches."
+          highlights={[
+            'Create verified business entities with local city tags',
+            'Invite team managers instantly via Name or KS Member Code',
+            'Publish kaam posts directly under your organization name',
+          ]}
+          onSignIn={() => setAuthModal('auth/login')}
+          onRegister={() => setAuthModal('auth/register')}
+        />
       ) : (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPad }]}
@@ -447,7 +454,8 @@ export default function BusinessScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(COLORS) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   scrollContent: {
     width: '100%',
@@ -476,12 +484,15 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 15.5, fontWeight: '800', color: COLORS.ink },
   emptySmall: { fontSize: 13, color: COLORS.muted },
   card: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.lg,
-    padding: 13,
-    marginBottom: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: COLORS.colorScheme === 'dark' ? 0.24 : 0.05,
+    shadowRadius: 14,
+    elevation: 3,
   },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   catBadge: {
@@ -647,4 +658,5 @@ const styles = StyleSheet.create({
   tabPillActive: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
   tabText: { fontSize: 12, fontWeight: '700', color: COLORS.inkSoft },
   tabTextActive: { color: COLORS.white },
-});
+  });
+}
