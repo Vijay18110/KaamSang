@@ -1,7 +1,8 @@
 'use client';
+import { checkout } from './checkout';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calendar, Clock, Copy, Check, Star, UserRound, ArrowUpRight, Share2 } from 'lucide-react';
 import ModalDialog from './ui-dialog';
 import ActionModalForm from './action-modal-form';
@@ -283,6 +284,7 @@ export function PublicHeader({ backLabel = 'Explore Kaam', backHref = '/' }) {
 }
 
 export function usePublicActionDialog({ onToast }) {
+  const pendingPayment = useRef(null);
   const [token, setToken] = useState('');
   const [me, setMe] = useState(null);
   const [area, setArea] = useState(null);
@@ -345,7 +347,7 @@ export function usePublicActionDialog({ onToast }) {
       body = { listingId: target?.id, message: payload.message };
     } else if (modal === 'apply') {
       path = `work-posts/${target?.id}/applications`;
-      body = { message: payload.message };
+      body = { message: payload.message, screeningAnswer: payload.screeningAnswer };
     } else if (modal === 'booking') {
       path = 'bookings';
       body = { listingId: target?.id, ...payload };
@@ -362,6 +364,10 @@ export function usePublicActionDialog({ onToast }) {
     }
 
     try {
+      if (modal === 'booking' || modal === 'booking-work') {
+        const result = await checkout(API_BASE, token, modal, target.id, payload, pendingPayment);
+        body = result.body;
+      }
       const r = await apiFetch(`${API_BASE}/${path}`, {
         method: 'POST',
         headers: {
@@ -371,6 +377,7 @@ export function usePublicActionDialog({ onToast }) {
         body: JSON.stringify(body),
       });
       const data = await r.json();
+      if (r.ok || r.status === 402) pendingPayment.current = null;
       if (!r.ok) throw new Error(data.error || 'Request failed');
 
       if (modal === 'auth/login') {
@@ -438,6 +445,7 @@ export function usePublicActionDialog({ onToast }) {
         />
       ) : modal ? (
         <ActionModalForm
+          selectedItem={target}
           modal={modal}
           area={area}
           areaLabel={areaLabel}

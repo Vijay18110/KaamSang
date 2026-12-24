@@ -48,7 +48,7 @@ For local moderation, create a normal account and obtain its immutable `id` from
 
 Organization owners can invite existing account IDs as managers or read-only viewers. Members must accept invitations; managers can publish and manage organization work posts and applications, while viewers can see organization posts and applications without managing them. Only owners can edit organization profiles, change roles and manage members. Existing bookings remain accessible to their recorded participants after a manager is removed or downgraded. Finer permissions and stronger production authorization controls remain pending.
 
-New booking and assignment requests require a work description, location, UTC start and end times, and an explicit `allowNegotiation` boolean. Existing clients must supply these fields; historical bookings without a preference keep their previous negotiation behavior.
+Booking requests need a mobile number, a location and a paid receipt. Use explicit UTC start and end times for scheduled requests. Historical bookings without a preference keep their previous negotiation behavior.
 
 Booking histories record newly created and changed booking states, including optional cancellation reasons; old bookings may have incomplete or no history, and no past events are invented.
 
@@ -72,12 +72,49 @@ Login returns a 15-minute `accessToken` and a rotating `refreshToken` valid for 
 
 ### Locality-based discovery
 
-The API supports exact, case-insensitive city and locality matching, including named worker service areas. The web app uses a map pin or browser geolocation for radius-based discovery; existing records without pins are excluded until their owners add one. The API also supports the older locality filters for compatible clients. Reverse geocoding, remote-work discovery, per-worker radius matching and distance ordering are not implemented. Map tiles use OpenStreetMap by default for development; set NEXT_PUBLIC_MAP_TILE_URL to an appropriate tile provider for deployment and follow that provider’s terms.
+The API supports exact, case-insensitive city and locality matching, including named worker service areas. The web app uses a map pin or browser geolocation for radius-based discovery; existing records without pins are excluded until their owners add one. The API also supports the older locality filters for compatible clients. Search also matches skill tags. Remote-work discovery remains open. Map tiles use OpenStreetMap by default for development; set NEXT_PUBLIC_MAP_TILE_URL to an appropriate tile provider for deployment and follow that provider’s terms.
 
 ### Nearby map search
 
-The location drawer selects a coordinate using the map or browser geolocation and searches within a selectable 1–100 km radius. Only jobs and skills whose owners explicitly saved a map pin are returned; older records need their owners to add one. Public search responses do not expose stored coordinates. Distance search currently uses the chosen radius, not per-worker service radii or distance ordering.
+The location drawer selects a coordinate using the map or browser geolocation and searches within a selectable 1–100 km radius. Only jobs and skills whose owners explicitly saved a map pin are returned; older records need their owners to add one. Public search responses do not expose stored coordinates. Nearby search orders by distance before pagination and applies each worker’s optional travel limit in addition to the search radius. Availability breaks equal-distance ties for skills. Signed-in feeds exclude blocked accounts in either direction.
 
 ### Address labels
 
 When the user requests current location, the browser sends device coordinates directly to BigDataCloud to resolve the city and locality. Use follows its client-side current-location fair use policy. Arbitrary map pin lookup uses the optional server-side `LOCATIONIQ_API_KEY`; without it, the pin and nearby search still work but the address name is unavailable. Coordinates used for map pin lookup are sent to LocationIQ when configured.
+
+## Branch demo and verification
+
+Use a dedicated development database. The scripts create fictional data with a shared password. Keep these accounts isolated from live payments and messaging.
+
+```sh
+npm ci
+docker compose up -d --wait
+export MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true'
+npm run seed:demo
+MONGODB_TEST_URI="$MONGODB_URI" npm test
+npm run dev:api
+# In another terminal
+NEXT_PUBLIC_API_URL=/api/v1 npm run dev:web
+```
+
+The relative URL enables the Next.js proxy to port 4000. For a production web build set the same variable during build and start. Choose Lucknow, Hazratganj in the location picker. The demo seed adds pins for the ten sample cities and fills missing pins only on matching tagged demo jobs and skills. It leaves existing pins alone. MongoDB records are stored in the Docker volume. Recreate the dataset from the script on other computers.
+
+In Profile → Schedule, add hours before enabling enforcement. India time applies. One booking must fit within the same day, including contiguous slots. With enforcement off, hours influence discovery only. Job deadlines are inclusive through the selected day in India and limit applications only. Past applications retain their original screening question and answer.
+
+## Optional providers
+
+Set server environment variables outside source control. Restart the API after configuring them.
+
+| Service | API configuration | Behavior |
+|---|---|---|
+| Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Start with a test key pair and automatic capture enabled. The web client opens hosted checkout. The API checks the signature and fetches the captured payment to verify the order, amount and currency before storing a receipt. |
+| Twilio Verify | `SMS_TWILIO_ACCOUNT_SID`, `SMS_TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | Save a phone number in Profile, request a code and enter it there. Verification applies to that saved number. Booking alerts separately need `SMS_TWILIO_FROM` and SMS opt-in. |
+| Firebase Cloud Messaging | `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_VAPID_KEY` | Enable FCM and use Google Application Default Credentials on the server. For local development point `GOOGLE_APPLICATION_CREDENTIALS` to a private service account file outside the repo. Enable push in Profile on localhost or HTTPS. |
+
+The API simulates checkout without keys outside production. With `NODE_ENV=production` missing keys disable checkout. Partial keys also disable it. Do not enable live keys until you have tested settlement, duplicate requests, refunds, webhook reconciliation and failure recovery. Current verification depends on the browser returning the Razorpay proof. A lost callback requires manual reconciliation. A single API process watches MongoDB notification inserts for browser push. Multiple watchers can duplicate notifications. Provider tests use local substitutes and require no credentials.
+
+### Additional web checks
+
+- In My Posts, add a JPEG, PNG or WebP file up to 5 MB to an owned skill. The API decodes and re-encodes it as WebP, with a maximum output size of 1000 × 800 pixels. Check the skill detail page, then replace or remove the image.
+- Publish work with a screening question. Sign in as another demo user to answer it, then check the response in Activity. Managers can select several visible applications and shortlist them together. Each uses the existing permission and state checks.
+- To test discovery, block a demo member and refresh both feeds. To test content moderation, use a separately configured admin account and a disposable demo record. Resolving with Hide checked also hides the reported content. No restore UI is available yet.

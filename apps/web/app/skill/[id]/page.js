@@ -168,7 +168,9 @@ export default function PublicSkillDetailPage() {
 
                 <div className="pub-subsection">
                   <h2>About This Skill &amp; Kaam Scope</h2>
-                  <p className="pub-bio">{listing.description}</p>
+                  {listing.photo_id && <img alt={listing.title} src={API_BASE+'/listings/'+listing.id+'/photo?v='+listing.photo_id}
+              style={{maxWidth:'100%',maxHeight:360,objectFit:'contain'}} />}
+            <p className="pub-bio">{listing.description}</p>
                   {listing.experience_note && (
                     <p className="pub-muted-note">
                       <strong>Experience highlight:</strong> {listing.experience_note}
@@ -176,6 +178,8 @@ export default function PublicSkillDetailPage() {
                   )}
                 </div>
 
+                {listing.tags?.length > 0 && <p>Tags · {listing.tags.join(', ')}</p>}
+                {listing.service_radius_km && <p>Travel distance · {listing.service_radius_km} km</p>}
                 {Array.isArray(listing.service_areas) && listing.service_areas.length > 0 && (
                   <div className="pub-subsection">
                     <h3>Areas Covered</h3>

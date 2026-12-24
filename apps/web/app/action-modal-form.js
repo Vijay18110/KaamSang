@@ -1,4 +1,6 @@
 'use client';
+import PaymentMode from './payment-mode';
+import { SkillFields, skillOptions } from './skill-fields';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import Select from './select';
@@ -83,8 +85,8 @@ function buildDefaults(modal, area, me, selectedItem) {
       workType: '',
       experienceYears: me?.experience_years ?? '',
       experienceNote: '',
-      serviceAreas: '',
-      headcount: 1,
+      tags: '', radius: '', serviceAreas: '',
+      headcount: 1, applyBy: '', screeningQuestion: '',
       organizationId: '',
       description: '',
       useMapPin: hasAreaPin,
@@ -242,7 +244,7 @@ export default function ActionModalForm({
     }
 
     if (['contact', 'apply'].includes(modal)) {
-      onSubmitPayload({ message: values.message.trim() });
+      onSubmitPayload({ message: values.message.trim(), screeningAnswer: values.screeningAnswer });
       return;
     }
 
@@ -268,7 +270,8 @@ export default function ActionModalForm({
           rateType: values.rateType,
           experienceYears: values.experienceYears === '' ? undefined : Number(values.experienceYears),
           experienceNote: (values.experienceNote || '').trim(),
-          serviceAreas: String(values.serviceAreas || '')
+          ...skillOptions(values),
+            serviceAreas: String(values.serviceAreas || '')
             .split(',')
             .map((x) => x.trim())
             .filter(Boolean),
@@ -278,6 +281,8 @@ export default function ActionModalForm({
           ...common,
           budget: Number(values.rateOrBudget),
           workType: values.workType,
+          applyBy: values.applyBy || '',
+          screeningQuestion: values.screeningQuestion || '',
           headcount: Number(values.headcount || 1),
           ...(values.organizationId ? { organizationId: values.organizationId } : {}),
         });
@@ -430,6 +435,12 @@ export default function ActionModalForm({
               </button>
             ))}
           </div>
+           {modal === 'apply' && selectedItem?.apply_by && <p>Apply by {selectedItem.apply_by} (India time)</p>}
+          {modal === 'apply' && selectedItem?.screening_question && (
+            <FormField id="screen-answer" label={selectedItem.screening_question} required error={errors.screeningAnswer?.message}>
+              <textarea id="screen-answer" rows={3} maxLength={1000} {...register('screeningAnswer', FORM_RULES.requiredText('Answer', 1000))} />
+            </FormField>
+          )}
           <FormField id="am-msg" label="Your message" required error={errors.message?.message}>
             <textarea
               id="am-msg"
@@ -723,6 +734,7 @@ export default function ActionModalForm({
                 </button>
               </div>
 
+              <PaymentMode />
               <div className="payment-methods-row" role="group" aria-label="Payment method">
                 {[
                   { id: 'upi', label: 'UPI', Icon: Smartphone },
@@ -978,6 +990,7 @@ export default function ActionModalForm({
                 />
               </FormField>
 
+              <SkillFields register={register} errors={errors} />
               <FormField id="pl-areas" label="Other areas you serve (optional)" error={errors.serviceAreas?.message} className="span-full">
                 <input
                   id="pl-areas"
@@ -990,6 +1003,12 @@ export default function ActionModalForm({
 
           {modal === 'post' && (
             <>
+              <FormField id="job-deadline" label="Apply by (India time)">
+                <input id="job-deadline" type="date" {...register('applyBy')} />
+              </FormField>
+              <FormField id="job-question" label="Screening question (optional)" className="span-full">
+                <input id="job-question" maxLength={300} placeholder="What similar work have you done?" {...register('screeningQuestion')} />
+              </FormField>
               <FormField id="pl-headcount" label="People needed" required error={errors.headcount?.message}>
                 <input
                   id="pl-headcount"

@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
@@ -8,16 +9,16 @@ import { randomUUID } from 'node:crypto';
 test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.MONGODB_TEST_URI && 'Set MONGODB_TEST_URI to a MongoDB replica set'}, async (t) => {
  const {db,client}=await connectDb(process.env.MONGODB_TEST_URI, 'kaamsang_test_'+randomUUID().replaceAll('-',''));
  t.after(async()=>{await db.dropDatabase();await client.close();});
- const sent=[];const app=createApp(db,client,{smsSender:async message=>{sent.push(message);return {status:'queued',providerId:'test-message'};}});
+ const sent=[];const app=createApp(db,client,{gateway:{demo:true},smsSender:async message=>{sent.push(message);return {status:'queued',providerId:'test-message'};}});
  async function account(name){const email=name.toLowerCase()+'@example.com';assert.equal((await request(app).post('/api/v1/auth/register').send({name,email,password:'password123'})).status,201);const r=await request(app).post('/api/v1/auth/login').send({email,password:'password123'});assert.equal(r.status,200);return r.body.token;}
  const worker=await account('Worker'), customer=await account('Customer'), other=await account('Other');
- const bookingDetails={description:'Repair a cabinet',location:'Lucknow, Gomti Nagar',allowNegotiation:true};
+ const bookingDetails={contactPhone:'+919876543210',description:'Repair a cabinet',location:'Lucknow, Gomti Nagar',allowNegotiation:true};
  const org=await request(app).post('/api/v1/organizations').auth(worker,{type:'bearer'}).send({name:'Lucknow Studio',businessType:'Printing',city:'Lucknow'});
  assert.equal(org.status,201);
  assert.equal((await request(app).get('/api/v1/organizations').auth(customer,{type:'bearer'})).body.data.length,0);
  assert.equal((await request(app).patch(`/api/v1/organizations/${org.body.id}`).auth(customer,{type:'bearer'}).send({name:'Changed'})).status,404);
- assert.equal((await request(app).post('/api/v1/work-posts').auth(customer,{type:'bearer'}).send({title:'Business helper',category:'Events',city:'Lucknow',description:'Help needed',budget:500,workType:'daily',organizationId:org.body.id})).status,404);
- const businessPost=await request(app).post('/api/v1/work-posts').auth(worker,{type:'bearer'}).send({title:'Business helper',category:'Events',city:'Lucknow',description:'Help needed',budget:500,workType:'daily',organizationId:org.body.id});
+ assert.equal((await request(app).post('/api/v1/work-posts').auth(customer,{type:'bearer'}).send({title:'Business helper',category:'Events',city:'Lucknow',state:'UP',country:'India',address:'Gomti Nagar',pincode:'226010',description:'Help needed',budget:500,workType:'daily',organizationId:org.body.id})).status,404);
+ const businessPost=await request(app).post('/api/v1/work-posts').auth(worker,{type:'bearer'}).send({title:'Business helper',category:'Events',city:'Lucknow',state:'UP',country:'India',address:'Gomti Nagar',pincode:'226010',description:'Help needed',budget:500,workType:'daily',organizationId:org.body.id});
  assert.equal(businessPost.status,201);
  assert.equal((await request(app).get('/api/v1/work-posts?q=Business%20helper')).body.data[0].hirer_name,'Lucknow Studio');
  assert.equal((await request(app).get('/api/v1/work-posts?q=Lucknow%20Studio')).body.data.some(x=>x.id===businessPost.body.id),true);
@@ -38,23 +39,32 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  assert.equal((await request(app).get('/api/v1/work-posts?minBudget=700&maxBudget=500')).status,400);
  assert.equal((await request(app).get('/api/v1/work-posts?workType=unknown')).status,400);
  assert.equal((await request(app).get('/api/v1/work-posts?limit=51')).status,400);
- const businessApplication=await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/applications`).auth(customer,{type:'bearer'}).send({message:'I can help your business'});
+ const businessUrl='/api/v1/work-posts/'+businessPost.body.id;
+ const configure=body=>request(app).patch(businessUrl).auth(worker,{type:'bearer'}).send(body);
+ const apply=body=>request(app).post(businessUrl+'/applications').auth(customer,{type:'bearer'}).send(body);
+ await configure({applyBy:'2028-02-31'}).expect(400);
+ await configure({applyBy:'2020-05-01'}).expect(200);
+ await apply({message:'Available'}).expect(409);
+ await configure({applyBy:'',screeningQuestion:'When can you start?'}).expect(200);
+ await apply({message:'Available'}).expect(400);
+ const businessApplication=await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/applications`).auth(customer,{type:'bearer'}).send({screeningAnswer:'Monday',message:'I can help your business'});
  assert.equal(businessApplication.status,201);
  assert.equal((await request(app).patch(`/api/v1/organizations/${org.body.id}/members/${otherId}`).auth(customer,{type:'bearer'}).send({role:'viewer'})).status,404);
  assert.equal((await request(app).patch(`/api/v1/organizations/${org.body.id}/members/${otherId}`).auth(worker,{type:'bearer'}).send({role:'viewer'})).status,200);
  const viewerPosts=await request(app).get('/api/v1/me/work-posts').auth(other,{type:'bearer'});
  assert.equal(viewerPosts.body.data.find(x=>x.id===businessPost.body.id).can_manage,false);
  const viewerActivity=await request(app).get('/api/v1/activity').auth(other,{type:'bearer'});
+ assert.equal(viewerActivity.body.applications.find(x=>x.id===businessApplication.body.id).screening_answer,'Monday');
  assert.equal(viewerActivity.body.applications.find(x=>x.id===businessApplication.body.id).can_manage,false);
  assert.equal((await request(app).patch(`/api/v1/work-posts/${businessPost.body.id}`).auth(other,{type:'bearer'}).send({title:'Forbidden'})).status,404);
  assert.equal((await request(app).post(`/api/v1/applications/${businessApplication.body.id}/respond`).auth(other,{type:'bearer'}).send({status:'shortlisted'})).status,404);
- assert.equal((await request(app).post('/api/v1/work-posts').auth(other,{type:'bearer'}).send({title:'Forbidden post',category:'Events',city:'Lucknow',description:'Help needed',budget:500,workType:'daily',organizationId:org.body.id})).status,404);
+ assert.equal((await request(app).post('/api/v1/work-posts').auth(other,{type:'bearer'}).send({title:'Forbidden post',category:'Events',city:'Lucknow',state:'UP',country:'India',address:'Gomti Nagar',pincode:'226010',description:'Help needed',budget:500,workType:'daily',organizationId:org.body.id})).status,404);
  assert.equal((await request(app).patch(`/api/v1/organizations/${org.body.id}/members/${otherId}`).auth(worker,{type:'bearer'}).send({role:'manager'})).status,200);
  assert.equal((await request(app).post(`/api/v1/applications/${businessApplication.body.id}/respond`).auth(other,{type:'bearer'}).send({status:'shortlisted'})).status,200);
  assert.equal((await request(app).delete(`/api/v1/organizations/${org.body.id}/members/${otherId}`).auth(worker,{type:'bearer'})).status,204);
  assert.equal((await request(app).patch(`/api/v1/work-posts/${businessPost.body.id}`).auth(other,{type:'bearer'}).send({title:'After removal'})).status,404);
 
- const listing=await request(app).post('/api/v1/listings').auth(worker,{type:'bearer'}).send({title:'Printing operator',category:'Printing',city:'Lucknow',description:'Digital printing',rate:200,rateType:'hour'});assert.equal(listing.status,201);
+ const listing=await request(app).post('/api/v1/listings').auth(worker,{type:'bearer'}).send({title:'Printing operator',category:'Printing',city:'Lucknow',state:'UP',country:'India',address:'Gomti Nagar',pincode:'226010',description:'Digital printing',rate:200,rateType:'hour'});assert.equal(listing.status,201);
  assert.equal((await request(app).patch(`/api/v1/listings/${listing.body.id}`).auth(customer,{type:'bearer'}).send({rate:300})).status,404);
  assert.equal((await request(app).patch(`/api/v1/listings/${listing.body.id}`).auth(worker,{type:'bearer'}).send({rate:300})).status,200);
  assert.equal((await request(app).post(`/api/v1/saved/${listing.body.id}`).auth(customer,{type:'bearer'})).status,200);
@@ -77,7 +87,7 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  assert.equal((await request(app).patch('/api/v1/me').auth(worker,{type:'bearer'}).send({phonePublic:false})).status,200);
  assert.equal((await request(app).get('/api/v1/listings?q=Printing')).body.data[0].contact_phone,undefined);
  const search=await request(app).get('/api/v1/listings?q=Printing');assert.equal(search.body.pagination.limit,50);assert.equal(search.body.data.length,1);assert.equal(search.text.includes('@example.com'),false);
- const secondListing=await request(app).post('/api/v1/listings').auth(other,{type:'bearer'}).send({title:'Furniture repair',category:'Carpentry',city:'Lucknow',description:'Wood repair',rate:1200,rateType:'day'});
+ const secondListing=await request(app).post('/api/v1/listings').auth(other,{type:'bearer'}).send({title:'Furniture repair',category:'Carpentry',city:'Lucknow',state:'UP',country:'India',address:'Gomti Nagar',pincode:'226010',description:'Wood repair',rate:1200,rateType:'day'});
  assert.equal(secondListing.status,201);
  assert.equal((await request(app).get('/api/v1/listings?q=Worker')).body.data.some(x=>x.id===listing.body.id),true);
  assert.equal((await request(app).get('/api/v1/listings?q=Lucknow')).body.data.some(x=>x.id===listing.body.id),true);
@@ -90,7 +100,7 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  const lp1=await request(app).get('/api/v1/listings?city=Lucknow&limit=1&page=1'),lp2=await request(app).get('/api/v1/listings?city=Lucknow&limit=1&page=2');
  assert.equal(lp1.body.pagination.total,2);assert.equal(lp1.body.pagination.totalPages,2);assert.notEqual(lp1.body.data[0].id,lp2.body.data[0].id);
 
- const ownPost=await request(app).post('/api/v1/work-posts').auth(worker,{type:'bearer'}).send({title:'Need a carpenter',category:'Carpentry',city:'Lucknow',description:'A small repair',budget:500,workType:'project'});assert.equal(ownPost.status,201);
+ const ownPost=await request(app).post('/api/v1/work-posts').auth(worker,{type:'bearer'}).send({title:'Need a carpenter',category:'Carpentry',city:'Lucknow',state:'UP',country:'India',address:'Gomti Nagar',pincode:'226010',description:'A small repair',budget:500,workType:'project'});assert.equal(ownPost.status,201);
  assert.equal((await request(app).get('/api/v1/work-posts')).body.pagination.limit,50);
  const firstPage=await request(app).get('/api/v1/work-posts?city=Lucknow&limit=1&page=1');const secondPage=await request(app).get('/api/v1/work-posts?city=Lucknow&limit=1&page=2');
  assert.equal(firstPage.body.pagination.total,2);assert.equal(firstPage.body.pagination.totalPages,2);assert.notEqual(firstPage.body.data[0].id,secondPage.body.data[0].id);
@@ -124,6 +134,33 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  assert.equal(quote.status,200);assert.equal(quote.body.serviceAmount,300);assert.equal(quote.body.platformFee,29);assert.equal(quote.body.fullAdvanceTotal,329);
  assert.equal((await request(app).post('/api/v1/bookings').auth(customer,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'})).status,402);
  const pay=async(token,targetType,targetId,paymentMode='platform_fee_only')=>{const r=await request(app).post('/api/v1/payments/checkout').auth(token,{type:'bearer'}).send({targetType,targetId,paymentMode,paymentMethod:'upi',paymentAccount:'test@upi'});assert.equal(r.status,201);return r.body;};
+ const photoPath='/api/v1/listings/'+listing.body.id+'/photo';
+ const photo=await sharp({create:{width:8,height:8,channels:3,background:'green'}}).png().toBuffer();
+ const upload=(token,data)=>request(app).put(photoPath).auth(token,{type:'bearer'}).type('image/png').send(data);
+ await upload(customer,photo).expect(404);
+ await upload(worker,Buffer.from('invalid')).expect(400);
+ await upload(worker,photo).expect(200);
+ await request(app).get(photoPath).expect('Content-Type',/image\/webp/).expect(200);
+ await request(app).delete(photoPath).auth(worker,{type:'bearer'}).expect(200);
+ await request(app).get(photoPath).expect(404);
+ const editSkill=body=>request(app).patch('/api/v1/listings/'+listing.body.id).auth(worker,{type:'bearer'}).send(body);
+ await editSkill({serviceRadiusKm:101}).expect(400);
+ await editSkill({tags:['Screenprint','screenprint'],location:{lat:26.85,lng:80.95},serviceRadiusKm:1}).expect(200);
+ const nearby=lat=>request(app).get('/api/v1/listings').query({lat,lng:80.95,radiusKm:10,q:'SCREENPRINT'}).expect(200);
+ assert.deepEqual((await nearby(26.85)).body.data[0].tags,['screenprint']);
+ assert.equal((await nearby(26.88)).body.pagination.total,0);
+ await editSkill({serviceRadiusKm:null}).expect(200);
+ assert.equal((await nearby(26.88)).body.pagination.total,1);
+ const setHours=enforceSlots=>request(app).put('/api/v1/availability').auth(worker,{type:'bearer'})
+   .send({slots:[{day:5,start:'15:30',end:'17:30'}],enforceSlots});
+ await setHours(true).expect(200);
+ const scheduled={targetType:'listing',targetId:listing.body.id,paymentMode:'platform_fee_only',
+   startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'};
+ const checkout=fields=>request(app).post('/api/v1/payments/checkout').auth(customer,{type:'bearer'}).send(fields);
+ await checkout({...scheduled,endAt:'2027-01-01T12:00:01Z'}).expect(409);
+ await checkout({...scheduled,startAt:'2027-01-01T09:59:59Z'}).expect(409);
+ await checkout(scheduled).expect(201);
+ await setHours(false).expect(200);
  const create=async(token,paymentMode='platform_fee_only')=>{const p=await pay(token,'listing',listing.body.id,paymentMode);return request(app).post('/api/v1/bookings').auth(token,{type:'bearer'}).send({...bookingDetails,listingId:listing.body.id,paymentId:p.id,startAt:'2027-01-01T10:00:00Z',endAt:'2027-01-01T12:00:00Z'});};
  const first=await create(customer,'platform_fee_only'), second=await create(other,'full_advance');
  assert.equal(first.status,201);assert.equal(first.body.payment_status,'fee_paid');assert.equal(first.body.amount_paid,29);assert.equal(first.body.balance_due,300);
@@ -131,7 +168,10 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  const minimalPay=await pay(other,'listing',listing.body.id,'platform_fee_only');
  const minimalBooking=await request(app).post('/api/v1/bookings').auth(other,{type:'bearer'}).send({listingId:listing.body.id,paymentId:minimalPay.id,contactPhone:'9876543210',city:'Lucknow'});
  assert.equal(minimalBooking.status,201);assert.equal(minimalBooking.body.payment_status,'fee_paid');assert.equal(minimalBooking.body.balance_due,300);
- assert.equal(first.body.smsStatus,'queued');assert.equal(sent.length,2);assert.equal(sent[0].to,'+919999999999');const smsNotifications=await request(app).get('/api/v1/notifications').auth(worker,{type:'bearer'});assert.equal(smsNotifications.body.data.some(x=>x.reference_id===first.body.id&&x.sms_status==='queued'),true);
+ assert.equal(first.body.smsStatus,'queued');assert.equal(sent.length,3);assert.equal(sent[0].to,'+919999999999');const smsNotifications=await request(app).get('/api/v1/notifications').auth(worker,{type:'bearer'});assert.equal(smsNotifications.body.data.some(x=>x.reference_id===first.body.id&&x.sms_status==='queued'),true);
+ const readAll=()=>request(app).post('/api/v1/notifications/read-all').auth(worker,{type:'bearer'}).expect(200);
+ assert.ok((await readAll()).body.updated>0);
+ assert.equal((await readAll()).body.updated,0);
  const jobPay=await pay(other,'work_post',businessPost.body.id,'platform_fee_only');
  const jobRequest=await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,paymentId:jobPay.id,allowNegotiation:false,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'});
  assert.equal(jobRequest.status,201);assert.equal(jobRequest.body.smsStatus,'queued');
@@ -144,7 +184,7 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  const dupWorkPay=await pay(other,'work_post',businessPost.body.id,'platform_fee_only');
  assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(other,{type:'bearer'}).send({...bookingDetails,paymentId:dupWorkPay.id,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,409);
  assert.equal((await request(app).post(`/api/v1/work-posts/${businessPost.body.id}/booking-requests`).auth(customer,{type:'bearer'}).send({...bookingDetails,paymentId:dupWorkPay.id,startAt:'2027-05-01T10:00:00Z',endAt:'2027-05-01T12:00:00Z'})).status,402);
- const ownerWorkPay=await request(app).post('/api/v1/payments/checkout').auth(customer,{type:'bearer'}).send({targetType:'work_post',targetId:businessPost.body.id,paymentMode:'platform_fee_only'});
+ const ownerWorkPay=await request(app).post('/api/v1/payments/checkout').auth(worker,{type:'bearer'}).send({targetType:'work_post',targetId:businessPost.body.id,paymentMode:'platform_fee_only'});
  assert.equal(ownerWorkPay.status,403);
  assert.equal((await request(app).post(`/api/v1/bookings/${jobRequest.body.id}/respond`).auth(other,{type:'bearer'}).send({status:'confirmed'})).status,403);
  assert.equal((await request(app).post(`/api/v1/bookings/${jobRequest.body.id}/respond`).auth(worker,{type:'bearer'}).send({status:'confirmed'})).status,200);
@@ -204,10 +244,25 @@ test('dual-role marketplace, privacy and booking conflict', {skip: !process.env.
  assert.equal((await request(app).post('/api/v1/reports').auth(customer,{type:'bearer'}).send({targetType:'listing',targetId:'missing',reason:'Please review'})).status,404);
  const workerId=(await request(app).get('/api/v1/me').auth(worker,{type:'bearer'})).body.id;
  assert.equal((await request(app).post(`/api/v1/blocks/${workerId}`).auth(customer,{type:'bearer'})).status,200);
+ for(const route of ['listings','work-posts']){
+   const feed=token=>request(app).get('/api/v1/'+route).auth(token,{type:'bearer'}).expect(200);
+   const visible=(await feed(other)).body.data.filter(row=>row.user_id===workerId);
+   assert.ok(visible.length);
+   const hidden=(await feed(customer)).body;
+   assert.equal(hidden.data.some(row=>row.user_id===workerId),false);
+   assert.equal(hidden.pagination.total,hidden.data.length);
+ }
+
  assert.equal((await request(app).post('/api/v1/contact-requests').auth(customer,{type:'bearer'}).send({listingId:listing.body.id,message:'Hello'})).status,403);
  assert.equal((await request(app).get(`/api/v1/contact-requests/${contact.body.id}/contact`).auth(customer,{type:'bearer'})).status,404);
  assert.equal((await request(app).get(`/api/v1/contact-requests/${contact.body.id}/contact`).auth(customer,{type:'bearer'})).status,404);
  assert.equal((await request(app).delete(`/api/v1/blocks/${workerId}`).auth(customer,{type:'bearer'})).status,204);
+ const flag=await request(app).post('/api/v1/reports').auth(customer,{type:'bearer'})
+   .send({targetType:'listing',targetId:listing.body.id,reason:'Remove this content'}).expect(201);
+ await request(adminApp).post('/api/v1/admin/reports/'+flag.body.id+'/resolve').auth(worker,{type:'bearer'})
+   .send({status:'resolved',note:'Hiding the reported listing',hideTarget:true}).expect(200);
+ await request(app).get('/api/v1/listings/'+listing.body.id).expect(404);
+ await request(app).patch('/api/v1/listings/'+listing.body.id).auth(worker,{type:'bearer'}).send({status:'active'}).expect(404);
  assert.equal((await request(app).post('/api/v1/auth/logout').auth(other,{type:'bearer'})).status,204);
  assert.equal((await request(app).get('/api/v1/me').auth(other,{type:'bearer'})).status,401);
  assert.equal((await request(app).get('/api/v1/me')).status,401);

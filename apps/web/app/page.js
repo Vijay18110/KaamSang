@@ -1,4 +1,6 @@
 'use client';
+import { checkout } from './checkout';
+import { applicationClosed } from './deadline';
 import { apiFetch, saveSession, clearSession, friendlyError, readJsonResponse } from './auth-client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -393,9 +395,10 @@ export default function Home() {
   }, [token]);
 
   // Fetch marketplace results (seamless append for page > 1)
+  const [feedRevision, refreshFeed] = useState(0);
   const feedKey = useMemo(
-    () => JSON.stringify({ tab, submitted, filters, personFilters, availableNow, area }),
-    [tab, submitted, filters, personFilters, availableNow, area]
+    () => JSON.stringify({ tab, submitted, filters, personFilters, availableNow, area, token, feedRevision }),
+    [tab, submitted, filters, personFilters, availableNow, area, token, feedRevision]
   );
 
   useEffect(() => {
@@ -444,7 +447,7 @@ export default function Home() {
       if (value !== '' && key !== 'city') params.set(key, value);
     }
 
-    apiFetch(`${base}/${tab === 'people' ? 'listings' : 'work-posts'}?${params}`)
+    apiFetch(`${base}/${tab === 'people' ? 'listings' : 'work-posts'}?${params}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {})
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
@@ -848,6 +851,8 @@ export default function Home() {
       const data = await r.json();
       if (!r.ok) throw Error(data.error || 'Could not block this account');
       setDetailItem(null);
+      setItems(rows => rows.filter(row => row.user_id !== item.user_id));
+      refreshFeed(n => n + 1);
       pushToast('Account blocked. Manage blocks in Profile.');
     } catch (e) {
       pushToast(friendlyError(e), 'error');
@@ -909,9 +914,7 @@ export default function Home() {
     const price = item.rate ?? item.budget;
     const unit = item.rate_type || item.work_type || '';
     const loc = [item.locality, item.city].filter(Boolean).join(', ');
-    const targetPath = item.is_demo
-      ? window.location.pathname
-      : tab === 'people'
+    const targetPath = tab === 'people'
       ? `/skill/${encodeURIComponent(item.id)}`
       : `/kaam/${encodeURIComponent(item.id)}`;
     const shareUrl = `${window.location.origin}${targetPath}`;
@@ -963,7 +966,7 @@ export default function Home() {
     if (modal === 'report') {
       path = 'reports';
       body = {
-        targetType: tab === 'people' ? 'listing' : 'work_post',
+        targetType: selected.reportType || (tab === 'people' ? 'listing' : 'work_post'),
         targetId: selected.id,
         reason: payload.reason,
       };
@@ -974,7 +977,7 @@ export default function Home() {
     }
     if (modal === 'apply') {
       path = `work-posts/${selected.id}/applications`;
-      body = { message: payload.message };
+      body = { message: payload.message, screeningAnswer: payload.screeningAnswer };
     }
     if (modal === 'booking') {
       path = 'bookings';
@@ -988,35 +991,9 @@ export default function Home() {
     try {
       let paymentReceipt = null;
       if (modal === 'booking' || modal === 'booking-work') {
-        const { paymentMode = 'platform_fee_only', paymentMethod = 'upi', paymentAccount = '', ...bookingFields } = payload;
-        const targetType = modal === 'booking' ? 'listing' : 'work_post';
-        const payKey = `${targetType}:${selected.id}:${paymentMode}`;
-        if (pendingPaymentRef.current?.key === payKey && pendingPaymentRef.current?.receipt?.id) {
-          paymentReceipt = pendingPaymentRef.current.receipt;
-        } else {
-          const payRes = await apiFetch(`${base}/payments/checkout`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              targetType,
-              targetId: selected.id,
-              paymentMode,
-              paymentMethod,
-              paymentAccount,
-            }),
-          });
-          const payData = await readJsonResponse(payRes, 'Pre-booking payment failed');
-          if (!payRes.ok) throw Error(payData.error || 'Pre-booking payment failed');
-          paymentReceipt = payData;
-          pendingPaymentRef.current = { key: payKey, receipt: payData };
-        }
-        body =
-          modal === 'booking'
-            ? { listingId: selected.id, paymentId: paymentReceipt.id, ...bookingFields }
-            : { paymentId: paymentReceipt.id, ...bookingFields };
+        const result = await checkout(base, token, modal, selected.id, payload, pendingPaymentRef);
+        paymentReceipt = result.receipt;
+        body = result.body;
       }
 
       const r = await apiFetch(`${base}/${path}`, {
@@ -1797,7 +1774,7 @@ export default function Home() {
                 const profileHref = !item.is_demo && (item.provider_code || item.hirer_code || item.user_id)
                   ? `/u/${encodeURIComponent(item.provider_code || item.hirer_code || item.user_id)}`
                   : '';
-                const itemHref = !item.is_demo && item.id
+                const itemHref = item.id
                   ? tab === 'people'
                     ? `/skill/${encodeURIComponent(item.id)}`
                     : `/kaam/${encodeURIComponent(item.id)}`
@@ -1908,6 +1885,7 @@ export default function Home() {
                         <span>
                           <MapPin size={13} aria-hidden="true" />
                           {locLabel}
+                          {item.apply_by && <span> · Apply by {item.apply_by} IST</span>}
                         </span>
                         <span>
                           <Clock size={13} aria-hidden="true" />
@@ -2003,9 +1981,9 @@ export default function Home() {
                             <button
                               type="button"
                               className="card-primary"
-                              disabled={isUnavailable}
+                              disabled={isUnavailable || applicationClosed(item)}
                               data-tip={
-                                isUnavailable
+                                applicationClosed(item) ? 'Application deadline has passed' : isUnavailable
                                   ? 'Customer is currently unavailable — applying disabled'
                                   : 'Apply to this kaam opportunity'
                               }
@@ -2014,8 +1992,8 @@ export default function Home() {
                                 requireAuth('apply', item);
                               }}
                             >
-                              {isUnavailable ? 'Unavailable' : 'Apply now'}
-                              {!isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
+                              {applicationClosed(item) ? 'Applications closed' : isUnavailable ? 'Unavailable' : 'Apply now'}
+                              {!applicationClosed(item) && !isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                             </button>
                             <button
                               type="button"
@@ -2318,7 +2296,7 @@ export default function Home() {
                 <Share2 size={13} aria-hidden="true" />
                 Share
               </button>
-              {!detailItem.is_demo && detailItem.id && (
+              {detailItem.id && (
                 <Link
                   href={tab === 'people' ? `/skill/${encodeURIComponent(detailItem.id)}` : `/kaam/${encodeURIComponent(detailItem.id)}`}
                   className="detail-share-chip"
@@ -2338,6 +2316,8 @@ export default function Home() {
               )}
             </div>
 
+            {detailItem.photo_id && <img alt={detailItem.title} src={base+'/listings/'+detailItem.id+'/photo?v='+detailItem.photo_id}
+              style={{maxWidth:'100%',maxHeight:360,objectFit:'contain'}} />}
             <p className="detail-desc">{detailItem.description}</p>
 
             {(Number.isFinite(detailItem.provider_experience_years) ||
@@ -2363,7 +2343,9 @@ export default function Home() {
               </div>
             )}
 
-            {Array.isArray(detailItem.service_areas) && detailItem.service_areas.length > 0 && (
+            {detailItem.tags?.length > 0 && <p>Tags · {detailItem.tags.join(', ')}</p>}
+                {detailItem.service_radius_km && <p>Travel distance · {detailItem.service_radius_km} km</p>}
+                {Array.isArray(detailItem.service_areas) && detailItem.service_areas.length > 0 && (
               <div className="detail-areas">
                 <strong>Also serves:</strong>
                 <div className="detail-area-chips">
@@ -2415,15 +2397,15 @@ export default function Home() {
                   <button
                     type="button"
                     className="button dark small"
-                    disabled={isItemUnavailable(detailItem)}
+                    disabled={isItemUnavailable(detailItem) || applicationClosed(detailItem)}
                     onClick={() => {
                       setSelected(detailItem);
                       setDetailItem(null);
                       requireAuth('apply', detailItem);
                     }}
                   >
-                    {isItemUnavailable(detailItem) ? 'Unavailable' : 'Apply now'}
-                    {!isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
+                    {applicationClosed(detailItem) ? 'Applications closed' : isItemUnavailable(detailItem) ? 'Unavailable' : 'Apply now'}
+                    {!applicationClosed(detailItem) && !isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   {detailItem.work_type !== 'full-time' && (
                     <button
@@ -2465,6 +2447,11 @@ export default function Home() {
                   <div className="review-card" key={rev.id}>
                     <strong>{rev.rating} / 5 ★</strong>
                     <p>{rev.review_text || 'Completed booking review'}</p>
+                    <button type="button" className="button outline small" onClick={()=>{
+                      setSelected({id:rev.id,reportType:'review'});
+                      setDetailItem(null);
+                      requireAuth('report');
+                    }}>Report review</button>
                   </div>
                 ))
               )}

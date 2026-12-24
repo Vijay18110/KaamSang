@@ -1,4 +1,6 @@
 'use client';
+import PaymentMode from './payment-mode';
+import { verifyCheckout } from './checkout';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useMemo, useState } from 'react';
 import Select from './select';
@@ -20,6 +22,8 @@ export default function Activity({ token }) {
   const [thread, setThread] = useState(null);
   const [message, setMessage] = useState('');
   const [offer, setOffer] = useState(null);
+  const [selection, setSelection] = useState([]);
+  const [shortlisting, setShortlisting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [assignment, setAssignment] = useState(null);
   const [history, setHistory] = useState(null);
@@ -80,7 +84,7 @@ export default function Activity({ token }) {
     const unread = notifications.filter((n) => !n.read);
     if (!unread.length) return;
     try {
-      await Promise.all(unread.map((n) => call(`/notifications/${n.id}/read`, 'POST', {})));
+      await call('/notifications/read-all', 'POST', {});
       await refresh();
     } catch (e) {
       setError(friendlyError(e));
@@ -211,6 +215,19 @@ export default function Activity({ token }) {
       ),
     [data, qNorm]
   );
+  const selected = filteredApplications.filter(x=>x.can_manage && ['viewed','submitted'].includes(x.status) && selection.includes(x.id));
+  async function shortlistSelected() {
+    setShortlisting(true);
+    const failed = [];
+    for (const row of selected) {
+      try { await call('/applications/'+row.id+'/respond','POST',{status:'shortlisted'}); }
+      catch { failed.push(row.id); }
+    }
+    setSelection(failed);
+    await refresh();
+    if (failed.length) setError(failed.length+' applications could not be shortlisted.');
+    setShortlisting(false);
+  }
   const filteredContacts = useMemo(
     () =>
       (data?.contacts || []).filter((x) =>
@@ -542,6 +559,11 @@ export default function Activity({ token }) {
               <h3>
                 <Users size={16} aria-hidden="true" /> Applications
               </h3>
+              {selected.length > 0 && (
+                <button className="button dark small" type="button" disabled={shortlisting} onClick={shortlistSelected}>
+                  Shortlist selected ({selected.length})
+                </button>
+              )}
               {filteredApplications.length === 0 ? (
                 <div className="empty-inline-card">
                   <p className="activity-empty">{qNorm ? 'No matching applications.' : 'No kaam applications yet.'}</p>
@@ -556,7 +578,13 @@ export default function Activity({ token }) {
                   <div className="activity-row" key={x.id}>
                     <div className="row-main">
                       <p className="row-title">
+                        {x.can_manage && ['submitted','viewed'].includes(x.status) && (
+                          <input type="checkbox" aria-label={'Select application for '+x.title}
+                            disabled={shortlisting} checked={selection.includes(x.id)}
+                            onChange={event=>setSelection(event.target.checked ? [...selection,x.id] : selection.filter(id=>id!==x.id))} />
+                        )}
                         {x.title}: {x.message}
+                        {x.screening_question && <><br /><strong>{x.screening_question}</strong> {x.screening_answer}</>}
                       </p>
                       {(x.counterparty_name || x.counterparty_code) && (
                         <small>
@@ -747,10 +775,11 @@ export default function Activity({ token }) {
               e.preventDefault();
               setSaving(true);
               try {
-                await call(`/bookings/${settleTarget.id}/settle-balance`, 'POST', {
+                const result = await call(`/bookings/${settleTarget.id}/settle-balance`, 'POST', {
                   paymentMethod: settleMethod,
                   paymentAccount: settleRef.trim(),
                 });
+                if (result.razorpay) await verifyCheckout(base, token, result.razorpay);
                 setSettleTarget(null);
                 await refresh();
               } catch (err) {
@@ -763,6 +792,7 @@ export default function Activity({ token }) {
             <p className="activity-empty">
               Remaining service balance: <strong>₹{Number(settleTarget.balance_due || 0).toLocaleString('en-IN')}</strong>
             </p>
+            <PaymentMode />
             <Select
               showLabel
               label="Payment method"

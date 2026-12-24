@@ -1,4 +1,5 @@
 'use client';
+import ProviderSettings from './provider-settings';
 import Link from 'next/link';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -84,6 +85,7 @@ export default function Profile({ token }) {
   const [blocked, setBlocked] = useState([]);
   const [notice, setNotice] = useState('');
   const [noticeError, setNoticeError] = useState(false);
+  const [enforceSlots, setEnforceSlots] = useState(false);
   const [slots, setSlots] = useState([]);
   const [day, setDay] = useState('1');
   const [start, setStart] = useState('09:00');
@@ -142,6 +144,7 @@ export default function Profile({ token }) {
         setProfile(p);
         syncFormsFromProfile(p);
         setSaved(s.data || []);
+        setEnforceSlots(Boolean(a.enforceSlots));
         setSlots(a.slots || []);
         setBlocked(b.data || []);
       })
@@ -306,10 +309,11 @@ export default function Profile({ token }) {
     }
   }
 
-  async function saveSlots(next) {
+  async function saveSlots(next, enforce = enforceSlots) {
     setNoticeError(false);
     try {
-      const data = await call('/availability', 'PUT', { slots: next });
+      const data = await call('/availability', 'PUT', { slots: next, enforceSlots: enforce && next.length > 0 });
+      setEnforceSlots(data.enforceSlots);
       setSlots(data.slots || []);
       setNotice('Weekly availability saved.');
     } catch (e) {
@@ -922,6 +926,7 @@ export default function Profile({ token }) {
                   </label>
                 </div>
 
+                <ProviderSettings call={call} phone={profile?.phone} />
                 <div className="form-footer span-full">
                   <button type="submit" className="button dark" disabled={personalForm.formState.isSubmitting}>
                     {personalForm.formState.isSubmitting ? 'Saving…' : 'Save personal details'}
@@ -1109,6 +1114,12 @@ export default function Profile({ token }) {
           {activeTab === 'schedule' && (
             <section className="profile-info-card">
               <div className="schedule-panel">
+                <label>
+                  <input type="checkbox" checked={enforceSlots} disabled={!slots.length}
+                    onChange={e => saveSlots(slots, e.target.checked)} />
+                  Only allow worker bookings within my weekly hours (India time)
+                </label>
+                <small>Each booking must fit within your working hours on one day. Clearing all slots removes this restriction.</small>
                 <div className="preset-row" role="group" aria-label="Quick schedule presets">
                   <button type="button" onClick={() => applyPreset('weekdays')}>
                     Mon–Fri · 09:00–18:00

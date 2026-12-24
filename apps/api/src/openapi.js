@@ -267,6 +267,8 @@ export const spec = {
             ...addressFields,
             locality: s,
             location: mapPoint,
+            tags: {type:'array',maxItems:10,items:{type:'string',maxLength:40}},
+            serviceRadiusKm: {type:'integer',minimum:1,maximum:100,nullable:true},
             serviceAreas: { type: 'array', items: s },
             experienceYears: { type: 'number', minimum: 0, maximum: 70 },
             experienceNote: { type: 'string', maxLength: 300 },
@@ -278,6 +280,12 @@ export const spec = {
         ),
         true
       ),
+    },
+    '/listings/{id}/photo': {
+      parameters: [pathParam('id')],
+      get: endpoint('Listings', 'Read active listing photo as WebP'),
+      put: endpoint('Listings', 'Replace own photo with a raw JPEG, PNG or WebP up to 5 MB',null,true),
+      delete: endpoint('Listings','Remove own photo',null,true),
     },
     '/listings/{id}': {
       parameters: [pathParam('id')],
@@ -291,6 +299,8 @@ export const spec = {
             ...addressFields,
             locality: s,
             location: mapPoint,
+            tags: {type:'array',maxItems:10,items:{type:'string',maxLength:40}},
+            serviceRadiusKm: {type:'integer',minimum:1,maximum:100,nullable:true},
             serviceAreas: { type: 'array', items: s },
             experienceYears: { type: 'number', minimum: 0, maximum: 70 },
             experienceNote: s,
@@ -328,6 +338,8 @@ export const spec = {
             locality: s,
             location: mapPoint,
             description: s,
+            applyBy: { type:'string', description:'YYYY-MM-DD inclusive in India, empty to remove' },
+            screeningQuestion: { type:'string', maxLength:300 },
             budget: n,
             workType: { type: 'string', enum: ['hourly', 'daily', 'project', 'part-time', 'full-time'] },
             headcount: { type: 'integer', minimum: 1, maximum: 100 },
@@ -351,6 +363,8 @@ export const spec = {
             locality: s,
             location: mapPoint,
             description: s,
+            applyBy: { type:'string', description:'YYYY-MM-DD inclusive in India, empty to remove' },
+            screeningQuestion: { type:'string', maxLength:300 },
             budget: n,
             status: { type: 'string', enum: ['published', 'closed', 'cancelled'] },
           },
@@ -364,7 +378,7 @@ export const spec = {
     },
     '/work-posts/{id}/applications': {
       parameters: [pathParam('id')],
-      post: endpoint('Work Posts', 'Apply to a work post', jsonSchema({ message: s }), true),
+      post: endpoint('Work Posts', 'Apply to a work post', jsonSchema({ message: s, screeningAnswer: {type:'string',maxLength:1000,description:'Required for screened posts'} }, ['message']), true),
     },
     '/work-posts/{id}/booking-requests': {
       parameters: [pathParam('id')],
@@ -432,6 +446,21 @@ export const spec = {
         ],
       },
     },
+    '/payments/config': { get: endpoint('Payments', 'Checkout mode') },
+    '/payments/verify': {
+      post: endpoint('Payments', 'Verify captured Razorpay order', jsonSchema({
+        razorpay_order_id:s, razorpay_payment_id:s, razorpay_signature:s,
+      }),true),
+    },
+    '/me/verification': {
+      get: endpoint('Identity', 'Saved phone verification status',null,true),
+      post: endpoint('Identity', 'Send SMS or verify submitted code',jsonSchema({code:s},[]),true),
+    },
+    '/me/push': {
+      get: endpoint('Availability & Saved','Browser push settings',null,true),
+      put: endpoint('Availability & Saved','Register Firebase token',jsonSchema({token:s}),true),
+      delete: endpoint('Availability & Saved','Remove browser push for session',null,true),
+    },
     '/payments/checkout': {
       post: endpoint(
         'Payments',
@@ -440,6 +469,8 @@ export const spec = {
           {
             targetType: { type: 'string', enum: ['listing', 'work_post'] },
             targetId: s,
+            startAt: {type:'string',format:'date-time'},
+            endAt: {type:'string',format:'date-time'},
             paymentMode: { type: 'string', enum: ['platform_fee_only', 'full_advance'] },
             paymentMethod: { type: 'string', enum: ['upi', 'card', 'netbanking', 'wallet'] },
             paymentAccount: s,
@@ -522,6 +553,7 @@ export const spec = {
         'Availability & Saved',
         'Replace weekly availability slots',
         jsonSchema({
+          enforceSlots: { type:'boolean', description:'Limit worker bookings to weekly slots in India time' },
           slots: {
             type: 'array',
             items: {
@@ -534,12 +566,15 @@ export const spec = {
               },
             },
           },
-        }),
+        }, ['slots']),
         true
       ),
     },
     '/notifications': {
       get: endpoint('Availability & Saved', 'List notifications', null, true),
+    },
+    '/notifications/read-all': {
+      post: endpoint('Availability & Saved', 'Mark all your notifications as read', null, true),
     },
     '/notifications/{id}/read': {
       parameters: [pathParam('id')],
@@ -582,7 +617,7 @@ export const spec = {
       post: endpoint('Organizations', 'Accept or decline organization invitation', jsonSchema({ status: { type: 'string', enum: ['accepted', 'declined'] } }), true),
     },
     '/reports': {
-      post: endpoint('Moderation', 'Submit a safety report', jsonSchema({ reason: s, targetType: { type: 'string', enum: ['user', 'listing', 'work_post', 'booking'] }, targetId: s }), true),
+      post: endpoint('Moderation', 'Submit a safety report', jsonSchema({ reason: s, targetType: { type: 'string', enum: ['user', 'listing', 'work_post', 'booking', 'review'] }, targetId: s }), true),
     },
     '/admin/reports': {
       get: {
@@ -592,7 +627,7 @@ export const spec = {
     },
     '/admin/reports/{id}/resolve': {
       parameters: [pathParam('id')],
-      post: endpoint('Moderation', 'Resolve or dismiss report (admin only)', jsonSchema({ status: { type: 'string', enum: ['resolved', 'dismissed'] }, note: s }), true),
+      post: endpoint('Moderation', 'Resolve or dismiss report (admin only)', jsonSchema({ status: { type: 'string', enum: ['resolved', 'dismissed'] }, note: s, hideTarget:{type:'boolean'} }, ['status','note']), true),
     },
     '/admin/audit': {
       get: endpoint('Moderation', 'List moderation audit logs (admin only)', null, true),

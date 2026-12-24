@@ -54,7 +54,7 @@ export default function Moderation({ token, onClose }) {
     event.preventDefault();
     setBusy(true);
     try {
-      await call(`/admin/reports/${target.id}/resolve`, 'POST', { status: target.action, note });
+      await call(`/admin/reports/${target.id}/resolve`, 'POST', { status: target.action, note, hideTarget: !!target.hide });
       setReports((items) => items.filter((item) => item.id !== target.id));
       setTarget(null);
       setNote('');
@@ -122,7 +122,7 @@ export default function Moderation({ token, onClose }) {
                     type="button"
                     className="btn-primary-sm"
                     onClick={() => {
-                      setTarget({ id: report.id, action: 'resolved' });
+                      setTarget({ id: report.id, action: 'resolved', type:report.target_type });
                       setNote('');
                     }}
                   >
@@ -146,6 +146,12 @@ export default function Moderation({ token, onClose }) {
 
       {target && (
         <form className="manage-form" onSubmit={resolve}>
+          {target.action === 'resolved' && ['listing','work_post','review'].includes(target.type) && (
+            <label><input type="checkbox" checked={!!target.hide}
+              onChange={event=>setTarget({...target,hide:event.target.checked})} />
+              Hide this {target.type.replace('_',' ')} from public view
+            </label>
+          )}
           <h2>{target.action === 'resolved' ? 'Resolve' : 'Dismiss'} report</h2>
           <p className="activity-empty">Record the reason for this moderation decision.</p>
           <label>

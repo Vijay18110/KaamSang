@@ -1,4 +1,5 @@
 'use client';
+import { SkillFields, skillOptions } from './skill-fields';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -83,6 +84,9 @@ export default function Manage({ token }) {
       rateType: item.rate_type || 'hour',
       experienceYears: item.experience_years ?? '',
       experienceNote: item.experience_note || '',
+      applyBy: item.apply_by || '',
+      screeningQuestion: item.screening_question || '',
+      tags: (item.tags || []).join(', '), radius: item.service_radius_km ?? '',
       serviceAreas: (item.service_areas || []).join(', '),
       description: item.description || '',
       useMapPin: false,
@@ -100,6 +104,27 @@ export default function Manage({ token }) {
     } catch (e) {
       setNoticeError(true);
       setNotice(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePhoto(id, file) {
+    setBusy(true);
+    setNoticeError(false);
+    try {
+      if (file?.size > 5 * 1024 * 1024) throw Error('Choose a photo smaller than 5 MB');
+      const response = await apiFetch(base + '/listings/' + id + '/photo', {
+        method: file ? 'PUT' : 'DELETE',
+        headers: { Authorization: 'Bearer ' + token },
+        body: file || undefined,
+      });
+      if (!response.ok) throw Error((await response.json()).error || 'Photo update failed');
+      await refresh();
+      setNotice(file ? 'Photo saved.' : 'Photo removed.');
+    } catch (error) {
+      setNoticeError(true);
+      setNotice(friendlyError(error));
     } finally {
       setBusy(false);
     }
@@ -131,6 +156,7 @@ export default function Manage({ token }) {
       type === 'listing'
         ? {
             ...common,
+            ...skillOptions(values),
             serviceAreas: String(values.serviceAreas || '')
               .split(',')
               .map((x) => x.trim())
@@ -140,7 +166,7 @@ export default function Manage({ token }) {
             experienceYears: values.experienceYears === '' ? null : Number(values.experienceYears),
             experienceNote: (values.experienceNote || '').trim(),
           }
-        : { ...common, budget: Number(values.rateOrBudget) }
+        : { ...common, applyBy: values.applyBy, screeningQuestion: values.screeningQuestion, budget: Number(values.rateOrBudget) }
     );
   }
 
@@ -236,6 +262,16 @@ export default function Manage({ token }) {
                           {x.status || 'active'}
                         </span>
                       </div>
+                      {x.photo_id && x.status !== 'paused' && (
+                        <img src={base+'/listings/'+x.id+'/photo?v='+x.photo_id} alt={x.title} style={{width:'100%',maxHeight:180,objectFit:'contain'}} />
+                      )}
+                      <label className="button outline small">
+                        {x.photo_id ? 'Replace photo' : 'Add photo'}
+                        <input type="file" accept="image/jpeg,image/webp,image/png" className="sr-only" disabled={busy}
+                          onChange={e=>{const file=e.target.files[0];e.target.value='';if(file)savePhoto(x.id,file);}}/>
+                      </label>
+                      {x.photo_id && <button type="button" className="button outline small" disabled={busy}
+                        onClick={()=>savePhoto(x.id,null)}>Remove photo</button>}
                       <h3>{x.title}</h3>
                       <small>
                         <MapPin size={12} aria-hidden="true" />{' '}
@@ -493,12 +529,19 @@ export default function Manage({ token }) {
                   />
                 </FormField>
 
-                <FormField id="ed-areas" label="Other service areas (comma separated)" error={errors.serviceAreas?.message} className="span-full">
+                <SkillFields register={register} errors={errors} />
+              <FormField id="ed-areas" label="Other service areas (comma separated)" error={errors.serviceAreas?.message} className="span-full">
                   <input id="ed-areas" {...register('serviceAreas')} />
                 </FormField>
               </>
             )}
 
+            {edit.type !== 'listing' && (<><FormField id="job-deadline" label="Apply by (India time)">
+                <input id="job-deadline" type="date" {...register('applyBy')} />
+              </FormField>
+              <FormField id="job-question" label="Screening question (optional)" className="span-full">
+                <input id="job-question" maxLength={300} placeholder="What similar work have you done?" {...register('screeningQuestion')} />
+              </FormField></>)}
             <FormField id="ed-desc" label="Description" required error={errors.description?.message} className="span-full">
               <textarea
                 id="ed-desc"

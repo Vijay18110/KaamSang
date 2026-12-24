@@ -1,4 +1,5 @@
 'use client';
+import { applicationClosed } from '../../deadline';
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -219,6 +220,7 @@ export default function PublicKaamDetailPage() {
                   <p className="pub-bio">{post.description}</p>
                 </div>
 
+                {post.apply_by && <p>Apply by {post.apply_by} (India time)</p>}
                 <div className="pub-action-bar">
                   {isOwner ? (
                     <Link href="/dashboard/posts" className="button dark small">
@@ -229,17 +231,17 @@ export default function PublicKaamDetailPage() {
                       <button
                         type="button"
                         className="button dark"
-                        disabled={isUnavailable}
+                        disabled={isUnavailable || applicationClosed(post)}
                         onClick={() => openAction('apply', post)}
                       >
                         <span>
-                          {!isUnavailable
+                          {applicationClosed(post) ? 'Applications Closed' : !isUnavailable
                             ? 'Apply for This Kaam'
                             : post.status !== 'published'
                             ? 'Applications Closed'
                             : 'Hirer Unavailable'}
                         </span>
-                        {!isUnavailable && <ArrowRight size={15} aria-hidden="true" />}
+                        {!applicationClosed(post) && !isUnavailable && <ArrowRight size={15} aria-hidden="true" />}
                       </button>
                       {post.work_type !== 'full-time' && (
                         <button

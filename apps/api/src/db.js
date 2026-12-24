@@ -17,6 +17,7 @@ export async function connectDb(uri = process.env.MONGODB_URI, dbName = process.
    db.collection('organizations').createIndex({owner_id:1,created_at:-1}),
    db.collection('applications').createIndex({post_id:1,user_id:1},{unique:true}),
    db.collection('reviews').createIndex({booking_id:1,reviewer_id:1},{unique:true}),
+   db.collection('blocks').createIndex({blocked_id:1}),
    db.collection('blocks').createIndex({blocker_id:1,blocked_id:1},{unique:true}),
    db.collection('saved').createIndex({user_id:1,listing_id:1},{unique:true}),
    db.collection('availability').createIndex({user_id:1},{unique:true}),
@@ -29,6 +30,8 @@ export async function connectDb(uri = process.env.MONGODB_URI, dbName = process.
    db.collection('posts').createIndex({status:1,created_at:-1,id:-1}),
    db.collection('reports').createIndex({status:1,created_at:-1,id:-1}),
    db.collection('admin_action_logs').createIndex({created_at:-1,id:-1}),
+   db.collection('push_devices').createIndex({expires:1},{expireAfterSeconds:0}),
+   db.collection('push_devices').createIndex({userId:1,session:1}),
    db.collection('payments').createIndex({id:1},{unique:true}),
    db.collection('payments').createIndex({payer_id:1,created_at:-1})
   ]);

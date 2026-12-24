@@ -16,5 +16,16 @@ test('locality search limits jobs and matches worker service areas without leaki
  await request(app).get('/api/v1/work-posts').query({lat:'91',lng:'80',radiusKm:'1'}).expect(400);
  await request(app).get('/api/v1/listings').query({lat:'26',radiusKm:'1'}).expect(400);
  await request(app).get('/api/v1/locations/reverse').query({lat:'91',lng:'80'}).expect(400);
+ for(const [route,collection,first] of [['listings','listings','a'],['work-posts','posts','near']]){
+   await db.collection(collection).insertOne({id:'z',user_id:'u',status:collection==='posts'?'published':'active',
+     created_at:new Date().toISOString(),location:{type:'Point',coordinates:[80.995,26.891]}});
+   for(const [page,id] of [[1,first],[2,'z']]){
+     const response=await request(app).get('/api/v1/'+route).query({lat:26.891,lng:80.994,radiusKm:1,page,limit:1}).expect(200);
+     assert.equal(response.body.pagination.total,2);
+     assert.equal(response.body.data[0].id,id);
+     assert.equal(response.body.data[0]._meters,undefined);
+     assert.equal(response.body.data[0].location,undefined);
+   }
+ }
  if(!process.env.LOCATIONIQ_API_KEY)await request(app).get('/api/v1/locations/reverse').query({lat:'26.891',lng:'80.994'}).expect(503);
 });
