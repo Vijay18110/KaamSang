@@ -1,4 +1,5 @@
 'use client';
+import LoadingState from './loading-state';
 import { useLanguage } from './language';
 
 import { useEffect, useState } from 'react';
@@ -31,7 +32,7 @@ export default function DashboardEntry({ section }) {
   if (token === null) {
     return (
       <DashboardShell section={section} title={tr("Loading workspace")} description={tr("Fetching your latest kaam & profile updates.")}>
-        <div className="page-loading">{tr("Loading…")}</div>
+        <LoadingState variant={section} label={tr("Loading…")} />
       </DashboardShell>
     );
   }

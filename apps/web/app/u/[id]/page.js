@@ -1,4 +1,6 @@
 'use client';
+import { trackedFetch } from '../../request-progress.mjs';
+import LoadingState from '../../loading-state';
 import { useLanguage } from '../../language';
 
 import Link from 'next/link';
@@ -69,7 +71,7 @@ export default function PublicUserProfilePage() {
     let alive = true;
     setLoading(true);
     setError('');
-    fetch(`${API_BASE}/users/${encodeURIComponent(identifier)}/public`)
+    trackedFetch(`${API_BASE}/users/${encodeURIComponent(identifier)}/public`)
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || tr("Profile not found"));
@@ -116,14 +118,7 @@ export default function PublicUserProfilePage() {
         </div>
 
         {loading ? (
-          <div className="pub-loading-card" aria-busy="true">
-            <div className="pub-skeleton-cover" />
-            <div className="pub-skeleton-body">
-              <span className="skeleton-line title" />
-              <span className="skeleton-line mid" />
-              <span className="skeleton-line short" />
-            </div>
-          </div>
+          <LoadingState variant="profile" />
         ) : error || !user ? (
           <div className="pub-error-card">
             <UserCheck size={28} aria-hidden="true" />

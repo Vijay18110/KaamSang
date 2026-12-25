@@ -1,4 +1,5 @@
 'use client';
+import LoadingState from './loading-state';
 import { useLanguage } from './language';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
@@ -258,7 +259,7 @@ export default function Business({ token }) {
           <Building2 size={16} aria-hidden="true" /> {tr("Your organizations")}
         </h3>
         {loading ? (
-          <p className="activity-empty">{tr("Loading…")}</p>
+          <LoadingState variant="rows" label={tr("Loading…")} />
         ) : items.length === 0 ? (
           <p className="activity-empty">No organizations added yet.</p>
         ) : (

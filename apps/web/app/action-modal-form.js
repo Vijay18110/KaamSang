@@ -1,4 +1,5 @@
 'use client';
+import { trackedFetch } from './request-progress.mjs';
 import { useLanguage } from './language';
 import PaymentMode from './payment-mode';
 import { SkillFields, skillOptions } from './skill-fields';
@@ -341,7 +342,7 @@ export default function ActionModalForm({
     const controller = new AbortController();
     const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
     setQuote(null);
-    fetch(base + '/payments/quote?' + quoteKey, {signal:controller.signal,cache:'no-store'})
+    trackedFetch(base + '/payments/quote?' + quoteKey, {signal:controller.signal,cache:'no-store'})
       .then(async response => {
         const data = await response.json();
         if (!response.ok || data.currency !== 'INR' ||

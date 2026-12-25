@@ -1,4 +1,6 @@
 'use client';
+import { trackedFetch } from './request-progress.mjs';
+import LoadingState from './loading-state';
 import { relativeTime } from './localize.mjs';
 import { useLanguage } from './language';
 import { checkout } from './checkout';
@@ -784,7 +786,7 @@ export default function Home() {
             longitude: String(lng),
             localityLanguage: 'en',
           });
-          const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`);
+          const res = await trackedFetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`);
           if (res.ok) {
             const d = await res.json();
             city = d.city || d.locality || '';
@@ -1715,26 +1717,7 @@ export default function Home() {
               <span>Start the API server or check your connection, then try again.</span>
             </div>
           ) : loading ? (
-            <div className="cards cards-list" aria-busy="true" aria-label={tr("Loading results")}>
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div className="card skeleton-card" key={n}>
-                  <div className="skeleton-row">
-                    <span className="skeleton-avatar" />
-                    <div className="skeleton-lines">
-                      <span className="skeleton-line short" />
-                      <span className="skeleton-line tiny" />
-                    </div>
-                  </div>
-                  <span className="skeleton-line title" />
-                  <span className="skeleton-line" />
-                  <span className="skeleton-line mid" />
-                  <div className="skeleton-foot">
-                    <span className="skeleton-pill" />
-                    <span className="skeleton-btn" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <LoadingState variant="listing" label={tr("Loading results")} />
           ) : sortedItems.length === 0 ? (
             <div className="empty">
               <Sparkles size={24} aria-hidden="true" />
@@ -2448,7 +2431,7 @@ export default function Home() {
                 Reviews for {detailItem.provider_name || detailItem.hirer_name}
               </h2>
               {detailReviews.loading ? (
-                <p className="activity-empty">{tr("Loading reviews…")}</p>
+                <LoadingState variant="reviews" label={tr("Loading reviews…")} />
               ) : detailReviews.items.length === 0 ? (
                 <p className="activity-empty">No completed-booking reviews yet.</p>
               ) : (

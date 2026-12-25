@@ -1,4 +1,5 @@
 'use client';
+import LoadingState from './loading-state';
 import { useLanguage } from './language';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
@@ -101,7 +102,7 @@ export default function Moderation({ token, onClose }) {
       )}
 
       {loading ? (
-        <p className="activity-empty">Loading reports…</p>
+        <LoadingState />
       ) : reports.length === 0 ? (
         <p className="activity-empty">No reports in this queue.</p>
       ) : (

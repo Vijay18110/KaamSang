@@ -1,4 +1,6 @@
 'use client';
+import { trackedFetch } from '../../request-progress.mjs';
+import LoadingState from '../../loading-state';
 import { useLanguage } from '../../language';
 
 import Link from 'next/link';
@@ -53,7 +55,7 @@ export default function PublicSkillDetailPage() {
     let alive = true;
     setLoading(true);
     setError('');
-    fetch(`${API_BASE}/listings/${encodeURIComponent(listingId)}`)
+    trackedFetch(`${API_BASE}/listings/${encodeURIComponent(listingId)}`)
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || tr("Skill listing not found"));
@@ -99,13 +101,7 @@ export default function PublicSkillDetailPage() {
         </div>
 
         {loading ? (
-          <div className="pub-loading-card" aria-busy="true">
-            <div className="pub-skeleton-body">
-              <span className="skeleton-line title" />
-              <span className="skeleton-line mid" />
-              <span className="skeleton-line short" />
-            </div>
-          </div>
+          <LoadingState variant="detail" />
         ) : error || !listing ? (
           <div className="pub-error-card">
             <Sparkles size={28} aria-hidden="true" />

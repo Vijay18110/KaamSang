@@ -1,11 +1,12 @@
+import { trackedFetch } from './request-progress.mjs';
 const pending = new Map();
 const running = new Map();
 let script;
 
 export async function paymentConfig(base) {
-  const res = await fetch(base + '/payments/razorpay/config', { cache: 'no-store' });
+  const res = await trackedFetch(base + '/payments/razorpay/config', { cache: 'no-store' });
   if (res.status === 404 && (base === '/api/v1' || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(base))) {
-    const local = await fetch(base + '/payments/config');
+    const local = await trackedFetch(base + '/payments/config');
     if (local.ok) return { ...(await local.json()), local: true };
   }
   if (!res.ok) throw Error('Payment service unavailable');

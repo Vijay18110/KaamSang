@@ -1,3 +1,4 @@
+import { trackedFetch } from './request-progress.mjs';
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 let refreshing;
 
@@ -32,7 +33,7 @@ async function renew(failedToken) {
           clearSession();
           return false;
         }
-        const response = await fetch(base + '/auth/refresh', {
+        const response = await trackedFetch(base + '/auth/refresh', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
@@ -61,10 +62,10 @@ export async function apiFetch(url, options = {}) {
     if (current) headers.set('Authorization', 'Bearer ' + current);
   }
   const failedToken = isAuth ? headers.get('Authorization')?.replace(/^Bearer /, '') : null;
-  let result = await fetch(url, { ...options, headers });
+  let result = await trackedFetch(url, { ...options, headers });
   if (result.status === 401 && isAuth && (await renew(failedToken))) {
     headers.set('Authorization', 'Bearer ' + localStorage.getItem('ks-token'));
-    result = await fetch(url, { ...options, headers });
+    result = await trackedFetch(url, { ...options, headers });
   }
   return result;
 }

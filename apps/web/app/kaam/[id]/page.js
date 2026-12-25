@@ -1,4 +1,6 @@
 'use client';
+import { trackedFetch } from '../../request-progress.mjs';
+import LoadingState from '../../loading-state';
 import { useLanguage } from '../../language';
 import { applicationClosed } from '../../deadline';
 
@@ -56,7 +58,7 @@ export default function PublicKaamDetailPage() {
     let alive = true;
     setLoading(true);
     setError('');
-    fetch(`${API_BASE}/work-posts/${encodeURIComponent(postId)}`)
+    trackedFetch(`${API_BASE}/work-posts/${encodeURIComponent(postId)}`)
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || tr("Kaam post not found"));
@@ -109,13 +111,7 @@ export default function PublicKaamDetailPage() {
         </div>
 
         {loading ? (
-          <div className="pub-loading-card" aria-busy="true">
-            <div className="pub-skeleton-body">
-              <span className="skeleton-line title" />
-              <span className="skeleton-line mid" />
-              <span className="skeleton-line short" />
-            </div>
-          </div>
+          <LoadingState variant="detail" />
         ) : error || !post ? (
           <div className="pub-error-card">
             <BriefcaseBusiness size={28} aria-hidden="true" />

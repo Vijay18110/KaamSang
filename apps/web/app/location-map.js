@@ -1,4 +1,5 @@
 'use client';
+import { trackedFetch } from './request-progress.mjs';
 import { useLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -149,7 +150,7 @@ export default function LocationMap({
     const controller = new AbortController();
     request.current = controller;
 
-    fetch(`${base}/locations/reverse?lat=${lat}&lng=${lng}`, { signal: controller.signal })
+    trackedFetch(`${base}/locations/reverse?lat=${lat}&lng=${lng}`, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
@@ -274,7 +275,7 @@ export default function LocationMap({
               longitude: String(lng),
               localityLanguage: 'en',
             });
-            const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, {
+            const response = await trackedFetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, {
               signal: controller.signal,
             });
             if (response.ok) {
@@ -330,7 +331,7 @@ export default function LocationMap({
     setError('');
     try {
       const params = new URLSearchParams({ q, format: 'json', limit: '1', addressdetails: '1' });
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+      const res = await trackedFetch(`https://nominatim.openstreetmap.org/search?${params}`, {
         headers: { Accept: 'application/json' },
       });
       if (!res.ok) throw Error();

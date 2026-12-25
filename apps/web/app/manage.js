@@ -1,4 +1,5 @@
 'use client';
+import LoadingState from './loading-state';
 import { useLanguage } from './language';
 import { SkillFields, skillOptions } from './skill-fields';
 import { apiFetch, friendlyError } from './auth-client';
@@ -237,7 +238,7 @@ export default function Manage({ token }) {
       </div>
 
       {loading ? (
-        <p className="activity-empty">{tr("Loading your posts…")}</p>
+        <LoadingState variant="posts" label={tr("Loading your posts…")} />
       ) : (
         <>
           {(tab === 'all' || tab === 'skills') && (

@@ -1,4 +1,5 @@
 'use client';
+import LoadingState from './loading-state';
 import { useLanguage } from './language';
 import PaymentMode from './payment-mode';
 import { settleBalance } from './checkout';
@@ -320,7 +321,7 @@ export default function Activity({ token }) {
       </div>
 
       {!data ? (
-        <p className="activity-empty">{tr("Loading activity…")}</p>
+        !error && <LoadingState variant="rows" label={tr("Loading activity…")} />
       ) : (
         <>
           {showSection('notifications') && (

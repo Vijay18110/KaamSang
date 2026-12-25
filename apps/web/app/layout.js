@@ -1,3 +1,4 @@
+import { RequestProgress } from './loading-state';
 import { LanguageProvider } from './language';
 import './styles.css';
 import ThemeBootstrap from './theme-bootstrap';
@@ -76,7 +77,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <ThemeBootstrap />
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider><RequestProgress />{children}</LanguageProvider>
       </body>
     </html>
   );

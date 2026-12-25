@@ -1,4 +1,5 @@
 'use client';
+import LoadingState from './loading-state';
 import { useLanguage } from './language';
 import ProviderSettings from './provider-settings';
 import Link from 'next/link';
@@ -410,7 +411,7 @@ export default function Profile({ token }) {
       )}
 
       {!profile ? (
-        <p className="activity-empty">{tr("Loading your profile…")}</p>
+        !noticeError && <LoadingState variant="profile" label={tr("Loading your profile…")} />
       ) : (
         <>
           <section className="profile-banner-card">
