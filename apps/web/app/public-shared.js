@@ -1,4 +1,5 @@
 'use client';
+import { relativeTime } from './localize.mjs';
 import { useLanguage } from './language';
 import { checkout } from './checkout';
 
@@ -54,7 +55,8 @@ export function formatDateTimeShort(iso) {
   });
 }
 
-export function formatRelativeDate(iso) {
+export function formatRelativeDate(iso, language = 'en') {
+  if (language !== 'en') return relativeTime(iso, language);
   if (!iso) return '';
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms) || ms < 0) return '';
@@ -164,17 +166,19 @@ export function WeeklyScheduleBoard({ slots = [], upcomingBookings = [], availab
 }
 
 export function ReviewsSection({ reviews = [], ratingSummary = { count: 0, average: null }, emptyLabel = 'No public reviews yet.' }) {
+  const { tr, language } = useLanguage();
   return (
     <div className="pub-reviews-block">
       <div className="pub-reviews-summary">
         <span className="pub-rating-badge">
           <Star size={15} fill="currentColor" aria-hidden="true" />
-          <strong>{ratingSummary?.average ? ratingSummary.average.toFixed(1) : 'New'}</strong>
+          <strong>{ratingSummary?.average ? ratingSummary.average.toFixed(1) : tr("New")}</strong>
         </span>
         <span>
           {ratingSummary?.count
-            ? `${ratingSummary.count} verified ${ratingSummary.count === 1 ? 'review' : 'reviews'}`
-            : emptyLabel}
+            ? language !== 'en' ? `${ratingSummary.count} ${tr("verified reviews")}`
+              : `${ratingSummary.count} verified ${ratingSummary.count === 1 ? 'review' : 'reviews'}`
+            : tr(emptyLabel)}
         </span>
       </div>
 
@@ -197,7 +201,7 @@ export function ReviewsSection({ reviews = [], ratingSummary = { count: 0, avera
                 </span>
               </div>
               {rev.review_text && <p>{rev.review_text}</p>}
-              {rev.created_at && <time className="pub-review-time">{formatRelativeDate(rev.created_at)}</time>}
+              {rev.created_at && <time className="pub-review-time">{formatRelativeDate(rev.created_at, language)}</time>}
             </article>
           ))}
         </div>

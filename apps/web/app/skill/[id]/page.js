@@ -31,7 +31,7 @@ import {
 } from '../../public-shared';
 
 export default function PublicSkillDetailPage() {
-  const { tr } = useLanguage();
+  const { tr, language, localize } = useLanguage();
   const params = useParams();
   const listingId = decodeURIComponent(String(params?.id || ''));
   const [data, setData] = useState(null);
@@ -82,7 +82,7 @@ export default function PublicSkillDetailPage() {
   const statusInfo = availabilityMeta(avail?.status);
 
   return (
-    <AppShell activeNav="" title={listing ? listing.title : tr("Skill Details")}>
+    <AppShell activeNav="" title={listing ? localize(listing.title) : tr("Skill Details")}>
       <div className="pub-main">
         <div className="pub-breadcrumb">
           <Link href="/" className="pub-back-link">
@@ -121,25 +121,25 @@ export default function PublicSkillDetailPage() {
               <section className="pub-panel-card pub-kaam-hero">
                 <div className="pub-entity-head">
                   <div className="pub-tag-row">
-                    <span className="tag">{listing.category}</span>
+                    <span className="tag">{tr(listing.category)}</span>
                     <span className={`worker-status ${statusInfo.tone}`}>
                       <i aria-hidden="true" />
                       {statusInfo.label}
                     </span>
-                    <span className="detail-meta-chip">Per {listing.rate_type}</span>
+                    <span className="detail-meta-chip">{language === 'en' && 'Per '}{tr(listing.rate_type)}</span>
                   </div>
                   {listing.created_at && (
-                    <span className="pub-muted-note">Listed {formatRelativeDate(listing.created_at)}</span>
+                    <span className="pub-muted-note">{language === 'en' ? 'Listed' : tr("Posted")} {formatRelativeDate(listing.created_at, language)}</span>
                   )}
                 </div>
 
-                <h1>{listing.title}</h1>
+                <h1>{localize(listing.title)}</h1>
 
                 <div className="pub-price-banner">
                   <div>
                     <small>{tr("Service Rate")}</small>
                     <strong>₹{Number(listing.rate || 0).toLocaleString('en-IN')}</strong>
-                    <span> / {listing.rate_type}</span>
+                    <span> / {tr(listing.rate_type)}</span>
                   </div>
                   {Number.isFinite(listing.experience_years ?? provider?.experience_years) && (
                     <div className="pub-slot-pill-strong">
@@ -155,7 +155,7 @@ export default function PublicSkillDetailPage() {
                     <strong>
                       <MapPin size={14} aria-hidden="true" />
                       {[listing.address, listing.locality, listing.city, listing.state, listing.pincode, listing.country]
-                        .filter(Boolean)
+                        .map(localize).filter(Boolean)
                         .join(', ')}
                     </strong>
                   </div>
@@ -163,16 +163,16 @@ export default function PublicSkillDetailPage() {
                     <small>{tr("Rate Basis")}</small>
                     <strong>
                       <Clock size={14} aria-hidden="true" />
-                      Per {listing.rate_type}
+                      {language === 'en' && 'Per '}{tr(listing.rate_type)}
                     </strong>
                   </div>
                 </div>
 
                 <div className="pub-subsection">
                   <h2>{tr("About This Skill & Kaam Scope")}</h2>
-                  {listing.photo_id && <img alt={listing.title} src={API_BASE+'/listings/'+listing.id+'/photo?v='+listing.photo_id}
+                  {listing.photo_id && <img alt={localize(listing.title)} src={API_BASE+'/listings/'+listing.id+'/photo?v='+listing.photo_id}
               style={{maxWidth:'100%',maxHeight:360,objectFit:'contain'}} />}
-            <p className="pub-bio">{listing.description}</p>
+            <p className="pub-bio">{localize(listing.description)}</p>
                   {listing.experience_note && (
                     <p className="pub-muted-note">
                       <strong>{tr("Experience highlight:")}</strong> {listing.experience_note}
@@ -317,9 +317,9 @@ export default function PublicSkillDetailPage() {
                   <div className="pub-mini-list">
                     {otherListings.map((other) => (
                       <Link key={other.id} href={publicSkillHref(other.id)} className="pub-mini-item">
-                        <strong>{other.title}</strong>
+                        <strong>{localize(other.title)}</strong>
                         <span>
-                          ₹{Number(other.rate || 0).toLocaleString('en-IN')}/{other.rate_type} · {other.city}
+                          ₹{Number(other.rate || 0).toLocaleString('en-IN')}/{tr(other.rate_type)} · {localize(other.city)}
                         </span>
                       </Link>
                     ))}

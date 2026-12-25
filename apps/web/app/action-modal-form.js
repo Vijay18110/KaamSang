@@ -1062,7 +1062,7 @@ export default function ActionModalForm({
 
       {isBooking && bookingStep === 'details' ? (
         <button className="button dark span-full" type="button" disabled={!ready} onClick={goToPaymentStep}>
-          {ready ? language === 'hi' ? `भुगतान के लिए आगे बढ़ें (₹${payableNow.toLocaleString('en-IN')})` : `Continue to Payment (₹${payableNow.toLocaleString('en-IN')})` : quote?.error ? tr("Quote unavailable. Reopen to retry.") : tr("Loading price…")}
+          {ready ? language === 'mr' ? `पेमेंट करा (₹${payableNow.toLocaleString('en-IN')})` : language === 'hi' ? `भुगतान के लिए आगे बढ़ें (₹${payableNow.toLocaleString('en-IN')})` : `Continue to Payment (₹${payableNow.toLocaleString('en-IN')})` : quote?.error ? tr("Quote unavailable. Reopen to retry.") : tr("Loading price…")}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       ) : isBooking && bookingStep === 'payment' ? (
@@ -1078,7 +1078,7 @@ export default function ActionModalForm({
           <button className="button dark" type="submit" disabled={submitting || !ready}>
             {submitting
               ? tr("Processing payment & booking…")
-              : language === 'hi' ? `₹${payableNow.toLocaleString('en-IN')} देकर बुकिंग का अनुरोध करें` : `Pay ₹${payableNow.toLocaleString('en-IN')} & Request booking`}
+              : language === 'mr' ? `₹${payableNow.toLocaleString('en-IN')} भरून बुकिंगची विनंती करा` : language === 'hi' ? `₹${payableNow.toLocaleString('en-IN')} देकर बुकिंग का अनुरोध करें` : `Pay ₹${payableNow.toLocaleString('en-IN')} & Request booking`}
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>

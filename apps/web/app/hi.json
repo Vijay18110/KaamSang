@@ -544,5 +544,9 @@
   "Manage Kaam Posts": "काम की पोस्ट सँभालें",
   "View Full Kaam Page": "काम की पूरी जानकारी",
   "Apply for Kaam": "आवेदन करें",
-  "Public Reviews & Trust Rating": "समीक्षाएँ और रेटिंग"
+  "Public Reviews & Trust Rating": "समीक्षाएँ और रेटिंग",
+  "New": "नया",
+  "No public reviews yet.": "अभी कोई सार्वजनिक समीक्षा नहीं है।",
+  "No reviews recorded for this hirer yet.": "इस काम देने वाले की अभी कोई समीक्षा नहीं है।",
+  "verified reviews": "सत्यापित समीक्षाएँ"
 }

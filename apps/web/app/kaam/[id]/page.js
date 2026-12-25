@@ -34,7 +34,7 @@ import {
 } from '../../public-shared';
 
 export default function PublicKaamDetailPage() {
-  const { tr } = useLanguage();
+  const { tr, language, localize } = useLanguage();
   const params = useParams();
   const postId = decodeURIComponent(String(params?.id || ''));
   const [data, setData] = useState(null);
@@ -92,7 +92,7 @@ export default function PublicKaamDetailPage() {
       : 0;
 
   return (
-    <AppShell activeNav="" title={post ? post.title : tr("Kaam Details")}>
+    <AppShell activeNav="" title={post ? localize(post.title) : tr("Kaam Details")}>
       <div className="pub-main">
         <div className="pub-breadcrumb">
           <Link href="/" className="pub-back-link">
@@ -132,7 +132,7 @@ export default function PublicKaamDetailPage() {
               <section className="pub-panel-card pub-kaam-hero">
                 <div className="pub-entity-head">
                   <div className="pub-tag-row">
-                    <span className="tag">{post.category}</span>
+                    <span className="tag">{tr(post.category)}</span>
                     <span
                       className={`pub-status-badge ${
                         post.status === 'published' && avail?.status !== 'unavailable' ? 'is-open' : 'is-closed'
@@ -144,20 +144,20 @@ export default function PublicKaamDetailPage() {
                         ? tr("Hirer Unavailable")
                         : tr("Accepting Applications")}
                     </span>
-                    <span className="detail-meta-chip">{post.work_type}</span>
+                    <span className="detail-meta-chip">{tr(post.work_type)}</span>
                   </div>
                   {post.created_at && (
-                    <span className="pub-muted-note">{tr("Posted")} {formatRelativeDate(post.created_at)}</span>
+                    <span className="pub-muted-note">{tr("Posted")} {formatRelativeDate(post.created_at, language)}</span>
                   )}
                 </div>
 
-                <h1>{post.title}</h1>
+                <h1>{localize(post.title)}</h1>
 
                 <div className="pub-price-banner">
                   <div>
                     <small>{tr("Kaam Budget / Pay")}</small>
                     <strong>₹{Number(post.budget || 0).toLocaleString('en-IN')}</strong>
-                    <span> / {post.work_type}</span>
+                    <span> / {tr(post.work_type)}</span>
                   </div>
                   <div className="pub-slot-pill-strong">
                     <Users size={16} aria-hidden="true" />
@@ -188,7 +188,7 @@ export default function PublicKaamDetailPage() {
                     <strong>
                       <MapPin size={14} aria-hidden="true" />
                       {[post.address, post.locality, post.city, post.state, post.pincode, post.country]
-                        .filter(Boolean)
+                        .map(localize).filter(Boolean)
                         .join(', ')}
                     </strong>
                   </div>
@@ -196,7 +196,7 @@ export default function PublicKaamDetailPage() {
                     <small>{tr("Kaam Type")}</small>
                     <strong>
                       <Clock size={14} aria-hidden="true" />
-                      {post.work_type}
+                      {tr(post.work_type)}
                     </strong>
                   </div>
                   <div className="pub-fact">
@@ -219,7 +219,7 @@ export default function PublicKaamDetailPage() {
 
                 <div className="pub-subsection">
                   <h2>{tr("Complete Kaam Description")}</h2>
-                  <p className="pub-bio">{post.description}</p>
+                  <p className="pub-bio">{localize(post.description)}</p>
                 </div>
 
                 {post.apply_by && <p>Apply by {post.apply_by} (India time)</p>}
@@ -378,9 +378,9 @@ export default function PublicKaamDetailPage() {
                   <div className="pub-mini-list">
                     {otherPosts.map((other) => (
                       <Link key={other.id} href={publicKaamHref(other.id)} className="pub-mini-item">
-                        <strong>{other.title}</strong>
+                        <strong>{localize(other.title)}</strong>
                         <span>
-                          ₹{Number(other.budget || 0).toLocaleString('en-IN')}/{other.work_type} · {other.city}
+                          ₹{Number(other.budget || 0).toLocaleString('en-IN')}/{tr(other.work_type)} · {localize(other.city)}
                         </span>
                       </Link>
                     ))}

@@ -1,0 +1,310 @@
+{
+  "Mason (Rajmistri)": {
+    "hi": "राजमिस्त्री",
+    "mr": "गवंडी"
+  },
+  "Child Care Assistant": {
+    "hi": "बच्चों की देखभाल के लिए सहायक",
+    "mr": "बालसंगोपन सहाय्यक"
+  },
+  "Maths & Science Tutor": {
+    "hi": "गणित और विज्ञान के शिक्षक",
+    "mr": "गणित व विज्ञान शिक्षक"
+  },
+  "Dairy Farm Caretaker": {
+    "hi": "डेयरी फ़ार्म की देखभाल करने वाले",
+    "mr": "दुग्धशाळेचे देखभाल कर्मचारी"
+  },
+  "Skill & Computer Tutor": {
+    "hi": "कौशल और कंप्यूटर प्रशिक्षक",
+    "mr": "कौशल्य व संगणक प्रशिक्षक"
+  },
+  "Retail Sales Assistant": {
+    "hi": "खुदरा बिक्री सहायक",
+    "mr": "किरकोळ विक्री सहाय्यक"
+  },
+  "Livestock & Dairy Assistant": {
+    "hi": "पशुपालन और डेयरी सहायक",
+    "mr": "पशुपालन व दुग्धव्यवसाय सहाय्यक"
+  },
+  "Elder Care Attendant": {
+    "hi": "बुज़ुर्गों की देखभाल के लिए सहायक",
+    "mr": "ज्येष्ठांची देखभाल करणारे सहाय्यक"
+  },
+  "Shop & Godown Assistant": {
+    "hi": "दुकान और गोदाम सहायक",
+    "mr": "दुकान व गोदाम सहाय्यक"
+  },
+  "Two-Wheeler Delivery Rider": {
+    "hi": "दोपहिया वाहन से डिलीवरी करने वाले",
+    "mr": "दुचाकीवरून वितरण करणारे कर्मचारी"
+  },
+  "Commercial Electrician": {
+    "hi": "दुकानों के लिए बिजली मिस्त्री",
+    "mr": "व्यावसायिक वीजतंत्री"
+  },
+  "Irrigation Technician": {
+    "hi": "सिंचाई तकनीशियन",
+    "mr": "सिंचन तंत्रज्ञ"
+  },
+  "City Courier Rider": {
+    "hi": "शहर में कूरियर डिलीवरी करने वाले",
+    "mr": "शहरातील कुरिअर वितरक"
+  },
+  "Tally & Data Entry Operator": {
+    "hi": "टैली और डेटा एंट्री ऑपरेटर",
+    "mr": "टॅली व डेटा नोंदणी ऑपरेटर"
+  },
+  "Farm Harvesting Worker": {
+    "hi": "फ़सल कटाई मज़दूर",
+    "mr": "पीक कापणी कामगार"
+  },
+  "Home Deep Cleaner": {
+    "hi": "घर की गहन सफ़ाई करने वाले",
+    "mr": "घराची सखोल स्वच्छता करणारे कर्मचारी"
+  },
+  "Digital Marketing Freelancer": {
+    "hi": "स्वतंत्र डिजिटल मार्केटिंग विशेषज्ञ",
+    "mr": "स्वतंत्र डिजिटल विपणन तज्ज्ञ"
+  },
+  "Residential Electrician": {
+    "hi": "घरेलू बिजली मिस्त्री",
+    "mr": "घरगुती वीजतंत्री"
+  },
+  "Commercial Cleaner": {
+    "hi": "व्यावसायिक सफ़ाईकर्मी",
+    "mr": "व्यावसायिक स्वच्छता कर्मचारी"
+  },
+  "Pump & Motor Electrician": {
+    "hi": "पंप और मोटर के बिजली मिस्त्री",
+    "mr": "पंप व मोटर वीजतंत्री"
+  },
+  "Horticulture Worker": {
+    "hi": "बागवानी कामगार",
+    "mr": "बागकाम कर्मचारी"
+  },
+  "Appliance Electrician": {
+    "hi": "बिजली के उपकरणों के मिस्त्री",
+    "mr": "विद्युत उपकरण तंत्रज्ञ"
+  },
+  "Tractor Operator": {
+    "hi": "ट्रैक्टर चालक",
+    "mr": "ट्रॅक्टर चालक"
+  },
+  "Digital Services Operator": {
+    "hi": "डिजिटल सेवा ऑपरेटर",
+    "mr": "डिजिटल सेवा चालक"
+  },
+  "Dairy Delivery Rider": {
+    "hi": "दूध पहुँचाने वाले",
+    "mr": "दूध वितरक"
+  },
+  "Showroom Salesperson": {
+    "hi": "शोरूम विक्रेता",
+    "mr": "शोरूम विक्रेता"
+  },
+  "Home Care Helper": {
+    "hi": "घरेलू देखभाल सहायक",
+    "mr": "घरगुती देखभाल सहाय्यक"
+  },
+  "Primary Home Tutor": {
+    "hi": "प्राथमिक कक्षाओं के गृह शिक्षक",
+    "mr": "प्राथमिक वर्गांसाठी गृहशिक्षक"
+  },
+  "Water Tank Cleaner": {
+    "hi": "पानी की टंकी की सफ़ाई करने वाले",
+    "mr": "पाण्याची टाकी साफ करणारे कर्मचारी"
+  },
+  "Local Goods Driver": {
+    "hi": "स्थानीय मालवाहक चालक",
+    "mr": "स्थानिक मालवाहू चालक"
+  },
+  "Marble, Granite & Floor Tile Fitting Expert": {
+    "hi": "संगमरमर, ग्रेनाइट और फ़र्श की टाइल लगाने के विशेषज्ञ",
+    "mr": "संगमरवर, ग्रॅनाइट व फरशी बसवणारे तज्ज्ञ"
+  },
+  "Chaff Cutter & Cattle Feed Preparation Helper": {
+    "hi": "चारा काटने और पशु आहार तैयार करने के लिए सहायक",
+    "mr": "चारा कापण्यासाठी व पशुखाद्य तयार करण्यासाठी मदतनीस"
+  },
+  "Senior Citizen Home Care Attendant": {
+    "hi": "बुज़ुर्गों की घर पर देखभाल के लिए सहायक",
+    "mr": "ज्येष्ठांच्या घरी देखभालीसाठी मदतनीस"
+  },
+  "Primary Classes (1–5) All Subjects Tutor": {
+    "hi": "कक्षा 1–5 के लिए सभी विषयों के शिक्षक",
+    "mr": "इयत्ता १ ते ५ साठी सर्व विषयांचे शिक्षक"
+  },
+  "Hardware & Agro-Input Shop Helper": {
+    "hi": "हार्डवेयर और कृषि सामग्री की दुकान के लिए सहायक",
+    "mr": "हार्डवेअर व कृषी साहित्य दुकानासाठी मदतनीस"
+  },
+  "Plumber for Bathroom & Water Tank Pipeline": {
+    "hi": "बाथरूम और पानी की टंकी की पाइपलाइन के लिए प्लंबर",
+    "mr": "स्नानगृह व पाण्याच्या टाकीच्या नळजोडणीसाठी नळ कारागीर"
+  },
+  "Interior & Exterior House Painter": {
+    "hi": "घर की अंदरूनी और बाहरी पुताई के लिए पेंटर",
+    "mr": "घराच्या आतील व बाहेरील रंगकामासाठी रंगारी"
+  },
+  "Construction Helper & Site Labour Needed": {
+    "hi": "निर्माण सहायक और मज़दूर चाहिए",
+    "mr": "बांधकाम सहाय्यक व मजूर हवे"
+  },
+  "Experienced Rajmistri for House Construction": {
+    "hi": "मकान निर्माण के लिए अनुभवी राजमिस्त्री",
+    "mr": "घरबांधणीसाठी अनुभवी गवंडी"
+  },
+  "Morning & Evening Dairy Milking Helper": {
+    "hi": "डेयरी में सुबह और शाम दूध दुहने के लिए सहायक",
+    "mr": "दुग्धशाळेत सकाळी व संध्याकाळी दूध काढण्यासाठी मदतनीस"
+  },
+  "Patient Caregiver for Post-Hospital Recovery": {
+    "hi": "अस्पताल से छुट्टी के बाद मरीज़ की देखभाल के लिए सहायक",
+    "mr": "रुग्णालयातून सुटीनंतर रुग्णसेवेसाठी मदतनीस"
+  },
+  "Spoken English & Computer Basics Trainer": {
+    "hi": "अंग्रेज़ी बोलना और कंप्यूटर की बुनियादी जानकारी सिखाने वाले प्रशिक्षक",
+    "mr": "इंग्रजी संभाषण व संगणकाची मूलतत्त्वे शिकवणारे प्रशिक्षक"
+  },
+  "Medical & General Store Counter Assistant": {
+    "hi": "दवा और जनरल स्टोर के काउंटर पर सहायक",
+    "mr": "औषध व किराणा दुकानातील काउंटर सहाय्यक"
+  },
+  "Brickwork, plastering, boundary wall, and floor tiling work with clean level finishing.": {
+    "hi": "ईंट की चिनाई, प्लास्टर, चारदीवारी और समतल फ़र्श पर टाइल लगाने का काम।",
+    "mr": "विटांचे बांधकाम, गिलावा, कुंपणाची भिंत आणि समतल फरशी बसवण्याचे काम."
+  },
+  "After-school supervision, homework routine help, and safe home care.": {
+    "hi": "स्कूल के बाद बच्चों की निगरानी, होमवर्क में मदद और घर पर सुरक्षित देखभाल।",
+    "mr": "शाळेनंतर मुलांची देखरेख, गृहपाठात मदत व घरी सुरक्षित काळजी."
+  },
+  "Concept clarity, NCERT practice, and weekly test preparation at student home.": {
+    "hi": "विद्यार्थी के घर पर अवधारणाएँ समझाना, एनसीईआरटी अभ्यास और साप्ताहिक परीक्षा की तैयारी।",
+    "mr": "विद्यार्थ्याच्या घरी संकल्पना समजावणे, एनसीईआरटी सराव व साप्ताहिक परीक्षेची तयारी."
+  },
+  "Clean milking, fodder chopping, cattle shed hygiene, and milk chilling unit support.": {
+    "hi": "साफ़-सफ़ाई से दूध दुहना, चारा काटना, पशुशाला की सफ़ाई और दूध ठंडा करने में मदद।",
+    "mr": "स्वच्छ पद्धतीने दूध काढणे, चारा कापणे, गोठा साफ करणे व दूध थंड करण्यास मदत."
+  },
+  "Practical communication skills, typing, MS Office, and online form literacy.": {
+    "hi": "व्यावहारिक संवाद, टाइपिंग, एमएस ऑफ़िस और ऑनलाइन फ़ॉर्म भरने का प्रशिक्षण।",
+    "mr": "व्यावहारिक संवाद, टायपिंग, एमएस ऑफिस व ऑनलाइन अर्ज भरण्याचे प्रशिक्षण."
+  },
+  "Customer billing, shelf restocking, expiry checks, and inventory organization.": {
+    "hi": "बिल बनाना, रैक पर सामान भरना, समाप्ति तिथि जाँचना और स्टॉक व्यवस्थित करना।",
+    "mr": "बिल तयार करणे, कप्पे भरणे, मुदत तपासणे व मालाची मांडणी करणे."
+  },
+  "Daily green fodder preparation, water trough cleaning, and herd care.": {
+    "hi": "रोज़ हरा चारा तैयार करना, पानी की नाँद साफ़ करना और पशुओं की देखभाल।",
+    "mr": "दररोज हिरवा चारा तयार करणे, पाण्याचा हौद स्वच्छ करणे व जनावरांची काळजी घेणे."
+  },
+  "Compassionate daytime support with meals, walking assistance, and medicine reminders.": {
+    "hi": "दिन में भोजन और चलने में मदद, दवा की याद दिलाना और संवेदनशील देखभाल।",
+    "mr": "दिवसा जेवण व चालण्यासाठी मदत, औषधांची आठवण आणि आपुलकीने देखभाल."
+  },
+  "Order packing, stock counting, and loading customer purchases.": {
+    "hi": "ऑर्डर की पैकिंग, स्टॉक की गिनती और ग्राहक का सामान लादना।",
+    "mr": "ऑर्डरचे पॅकिंग, मालाची मोजणी व ग्राहकांचे सामान चढवणे."
+  },
+  "Same-day grocery, pharmacy, and parcel deliveries within local pincode wards.": {
+    "hi": "स्थानीय पिनकोड के वार्डों में किराने का सामान, दवाइयाँ और पार्सल उसी दिन पहुँचाना।",
+    "mr": "स्थानिक पिनकोडमधील प्रभागांत किराणा, औषधे व पार्सल त्याच दिवशी पोहोचवणे."
+  },
+  "Panel light fitting, earthing check, and switchboard maintenance for shops and clinics.": {
+    "hi": "दुकानों और क्लीनिकों में पैनल लाइट लगाना, अर्थिंग जाँचना और स्विचबोर्ड का रखरखाव।",
+    "mr": "दुकाने व दवाखान्यांमध्ये पॅनेल लाइट बसवणे, अर्थिंग तपासणे व स्विचबोर्डची देखभाल."
+  },
+  "Laying drip lines, sprinkler setup, and farm water channel maintenance.": {
+    "hi": "ड्रिप पाइप बिछाना, फव्वारे लगाना और खेत की सिंचाई नालियों का रखरखाव।",
+    "mr": "ठिबक नळ्या अंथरणे, तुषार सिंचन बसवणे व शेतातील पाटांची देखभाल."
+  },
+  "Timely pickup and drop of diagnostic samples and reports across local clinics.": {
+    "hi": "स्थानीय क्लीनिकों के बीच जाँच के नमूने और रिपोर्ट समय पर लाना और पहुँचाना।",
+    "mr": "स्थानिक दवाखान्यांदरम्यान तपासणीचे नमुने व अहवाल वेळेवर नेणे व आणणे."
+  },
+  "Daily invoice entry, stock ledger updates, and monthly GST sheet preparation.": {
+    "hi": "रोज़ बिल दर्ज करना, स्टॉक का हिसाब रखना और मासिक जीएसटी शीट बनाना।",
+    "mr": "दररोज बिलांची नोंद, साठ्याचा हिशेब व मासिक जीएसटी पत्रक तयार करणे."
+  },
+  "Seasonal crop cutting, bundling, and loading support for local farm plots.": {
+    "hi": "स्थानीय खेतों में मौसमी फ़सल की कटाई, गट्ठर बाँधना और लदाई में मदद।",
+    "mr": "स्थानिक शेतात हंगामी पीक कापणी, पेंढ्या बांधणे व माल चढवण्यास मदत."
+  },
+  "Floor scrubbing, kitchen chimney/tile degreasing, bathroom descaling, and window cleaning.": {
+    "hi": "फ़र्श की घिसाई, रसोई की चिमनी और टाइल से चिकनाई हटाना, बाथरूम और खिड़कियों की सफ़ाई।",
+    "mr": "फरशी घासणे, स्वयंपाकघरातील चिमणी व फरशीवरील तेलकटपणा काढणे, स्नानगृह व खिडक्या साफ करणे."
+  },
+  "Product photo editing, WhatsApp Business catalog setup, and local festival posts.": {
+    "hi": "उत्पाद की फ़ोटो संपादित करना, व्हाट्सऐप बिज़नेस कैटलॉग और स्थानीय त्योहारों की पोस्ट बनाना।",
+    "mr": "उत्पादनांची छायाचित्रे संपादित करणे, व्हॉट्सॲप बिझनेस सूची व सणांच्या पोस्ट तयार करणे."
+  },
+  "Complete room wiring, MCB box fitting, fan installation, and inverter backup connection.": {
+    "hi": "कमरे की पूरी वायरिंग, एमसीबी बॉक्स और पंखा लगाना तथा इन्वर्टर का कनेक्शन।",
+    "mr": "खोलीचे वायरिंग, एमसीबी बॉक्स व पंखा बसवणे आणि इन्व्हर्टर जोडणी."
+  },
+  "Daily morning sweeping, mopping, washroom upkeep, and waste disposal.": {
+    "hi": "रोज़ सुबह झाड़ू-पोंछा, शौचालय की सफ़ाई और कचरा हटाना।",
+    "mr": "दररोज सकाळी झाडलोट, फरशी पुसणे, स्वच्छतागृह साफ करणे व कचरा काढणे."
+  },
+  "Single-phase and three-phase submersible pump starter repair, capacitor check, and cable jointing.": {
+    "hi": "सिंगल और थ्री फ़ेज़ सबमर्सिबल पंप के स्टार्टर की मरम्मत, कैपेसिटर की जाँच और केबल जोड़ना।",
+    "mr": "एक व तीन फेजच्या पाणबुडी पंपाचा स्टार्टर दुरुस्त करणे, कॅपॅसिटर तपासणे व केबल जोडणे."
+  },
+  "Mango orchard care, spraying support, and seasonal fruit grading and packing.": {
+    "hi": "आम के बाग की देखभाल, छिड़काव में मदद, मौसमी फलों की छँटाई और पैकिंग।",
+    "mr": "आमराईची देखभाल, फवारणीस मदत, हंगामी फळांची प्रतवारी व पॅकिंग."
+  },
+  "Stabilizer connection, power point wiring, and seasonal cooler/AC electrical servicing.": {
+    "hi": "स्टेबलाइज़र कनेक्शन, पावर पॉइंट वायरिंग और कूलर या एसी की मौसमी इलेक्ट्रिकल सर्विस।",
+    "mr": "स्टॅबिलायझर जोडणी, पॉवर पॉइंट वायरिंग व कूलर किंवा एसीची हंगामी विद्युत देखभाल."
+  },
+  "Field ploughing, rotavator levelling, and grain trolley transport to mandi.": {
+    "hi": "खेत की जुताई, रोटावेटर से समतल करना और ट्रॉली से अनाज मंडी पहुँचाना।",
+    "mr": "शेत नांगरणे, रोटाव्हेटरने सपाटीकरण व ट्रॉलीने धान्य बाजारात नेणे."
+  },
+  "Document scanning, online applications, certificate printouts, and customer support.": {
+    "hi": "दस्तावेज़ स्कैन करना, ऑनलाइन आवेदन, प्रमाणपत्र प्रिंट करना और ग्राहक सहायता।",
+    "mr": "कागदपत्रे स्कॅन करणे, ऑनलाइन अर्ज, प्रमाणपत्रांची छपाई व ग्राहक सहाय्य."
+  },
+  "Early morning milk crate delivery from collection center to retail booths.": {
+    "hi": "सुबह जल्दी संग्रह केंद्र से बिक्री केंद्रों तक दूध की क्रेट पहुँचाना।",
+    "mr": "पहाटे संकलन केंद्रातून विक्री केंद्रांवर दुधाचे क्रेट पोहोचवणे."
+  },
+  "Customer greeting, size assistance, display folding, and festive rush support.": {
+    "hi": "ग्राहकों का स्वागत, सही साइज़ चुनने में मदद, कपड़े तह करना और त्योहारों की भीड़ में सहयोग।",
+    "mr": "ग्राहकांचे स्वागत, योग्य माप निवडण्यास मदत, कपड्यांच्या घड्या व सणांच्या गर्दीत सहाय्य."
+  },
+  "Day or night shift bedside care, hygiene support, and family coordination.": {
+    "hi": "दिन या रात की पाली में मरीज़ की देखभाल, सफ़ाई में मदद और परिवार से समन्वय।",
+    "mr": "दिवस किंवा रात्रीच्या पाळीत रुग्णसेवा, स्वच्छतेसाठी मदत व कुटुंबाशी समन्वय."
+  },
+  "Hindi, English reading, basic arithmetic, and daily school homework guidance.": {
+    "hi": "हिंदी और अंग्रेज़ी पढ़ना, बुनियादी गणित और रोज़ के होमवर्क में मार्गदर्शन।",
+    "mr": "हिंदी व इंग्रजी वाचन, मूलभूत गणित आणि रोजच्या गृहपाठात मार्गदर्शन."
+  },
+  "Mechanized sludge removal, high-pressure wash, and safe disinfection for 1000L–5000L tanks.": {
+    "hi": "1000–5000 लीटर की टंकियों से मशीन द्वारा गाद हटाना, तेज़ धार से धुलाई और सुरक्षित कीटाणुशोधन।",
+    "mr": "1000–5000 लिटरच्या टाक्यांमधील गाळ यंत्राने काढणे, उच्च दाबाने धुणे व सुरक्षित निर्जंतुकीकरण."
+  },
+  "Furniture, hardware, and mandi goods shifting within town and nearby villages.": {
+    "hi": "शहर और आसपास के गाँवों में फ़र्नीचर, हार्डवेयर और मंडी के माल की ढुलाई।",
+    "mr": "शहर व आसपासच्या गावांत फर्निचर, हार्डवेअर व बाजारातील मालाची वाहतूक."
+  },
+  "Bathroom wall tiles, kitchen slab granite cutting, and vitrified floor tile laying.": {
+    "hi": "बाथरूम की दीवारों पर टाइल, रसोई के स्लैब का ग्रेनाइट काटना और फ़र्श पर विट्रिफ़ाइड टाइल लगाना।",
+    "mr": "स्नानगृहाच्या भिंतींवर टाइल्स, स्वयंपाकघराच्या ओट्यासाठी ग्रॅनाइट कापणे व विट्रिफाइड फरशी बसवणे."
+  },
+  "CPVC/UPVC pipeline fitting, overhead tank connection, and tap/washbasin repair.": {
+    "hi": "सीपीवीसी और यूपीवीसी पाइप लगाना, छत की टंकी जोड़ना और नल व वॉशबेसिन की मरम्मत।",
+    "mr": "सीपीव्हीसी व यूपीव्हीसी पाइप बसवणे, गच्चीवरील टाकी जोडणे आणि नळ व बेसिन दुरुस्त करणे."
+  },
+  "Wall putty, primer coat, weatherproof exterior paint, and waterproof roof coating.": {
+    "hi": "दीवारों पर पुट्टी, प्राइमर, मौसमरोधी बाहरी पेंट और छत पर जलरोधी परत लगाना।",
+    "mr": "भिंतींवर पुट्टी, प्रायमर, हवामानरोधक बाह्य रंग व छतावर जलरोधक थर लावणे."
+  },
+  "Material shifting, concrete mixing assistance, and site preparation work.": {
+    "hi": "सामग्री ढोना, कंक्रीट मिलाने में मदद और निर्माण स्थल तैयार करना।",
+    "mr": "साहित्य हलवणे, काँक्रीट मिसळण्यास मदत व बांधकामाची जागा तयार करणे."
+  }
+}

@@ -1,4 +1,5 @@
 'use client';
+import { relativeTime } from './localize.mjs';
 import { useLanguage } from './language';
 import { checkout } from './checkout';
 import { applicationClosed } from './deadline';
@@ -67,7 +68,8 @@ import {
 
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-function formatRelativeTime(iso) {
+function formatRelativeTime(iso, language = 'en') {
+  if (language !== 'en') return relativeTime(iso, language);
   if (!iso) return '';
   const ms = Date.now() - Date.parse(iso);
   if (!Number.isFinite(ms) || ms < 0) return '';
@@ -152,7 +154,7 @@ const CATEGORIES = [
 ];
 
 export default function Home() {
-  const { tr, language } = useLanguage();
+  const { tr, language, localize } = useLanguage();
   const router = useRouter();
   const uid = useId();
   const areaDialogRef = useRef(null);
@@ -1078,8 +1080,8 @@ export default function Home() {
 
   const areaLabel = area
     ? Number.isFinite(area.lat)
-      ? [area.locality, area.city].filter(Boolean).join(', ') || tr("Selected map pin")
-      : `${area.locality}, ${area.city}`
+      ? [area.locality, area.city].map(localize).filter(Boolean).join(', ') || tr("Selected map pin")
+      : `${localize(area.locality)}, ${localize(area.city)}`
     : tr("Choose your area");
 
   const modalTitle =
@@ -1211,7 +1213,7 @@ export default function Home() {
               <h2>{area ? areaLabel : tr("Select your area")}</h2>
               <p>
                 {area
-                  ? language === 'hi'
+                  ? language === 'mr' ? `${area.radiusKm || 10} किमी परिसरातील ${tab === 'people' ? 'उपलब्ध कामगार' : 'कामे'} दिसत आहेत.` : language === 'hi'
                     ? `${area.radiusKm || 10} किमी के अंदर ${tab === 'people' ? 'उपलब्ध कामगार' : 'काम की पोस्ट'} दिख रही हैं।`
                     : `Showing verified ${tab === 'people' ? tr("skilled workers") : tr("kaam posts")} within ${area.radiusKm || 10} km.`
                   : tr("Set your city or map pin to unlock nearby kaam & workers.")}
@@ -1663,7 +1665,7 @@ export default function Home() {
               <span className="result-label">
                 {loading
                   ? tr("SEARCHING")
-                  : language === 'hi'
+                  : language === 'mr' ? `${pagination && hasMore && !savedOnly ? pagination.total + ' पैकी ' : ''}${pagination && !hasMore && !savedOnly ? pagination.total : sortedItems.length} निकाल` : language === 'hi'
                   ? pagination && hasMore && !savedOnly
                     ? `${pagination.total} में से ${sortedItems.length} नतीजे`
                     : `${!savedOnly && pagination ? pagination.total : sortedItems.length} नतीजे`
@@ -1740,7 +1742,7 @@ export default function Home() {
               <span>
                 {savedOnly
                   ? 'Turn off the Saved filter or save more items as you browse.'
-                  : language === 'hi' ? `${area.radiusKm || 10} किमी के अंदर कोई नतीजा नहीं मिला। ` : `No ${tab === 'people' ? tr("skill listings") : tr("kaam posts")} matched within ${area.radiusKm || 10} km. `}
+                  : language === 'mr' ? `${area.radiusKm || 10} किमी परिसरात निकाल नाहीत. ` : language === 'hi' ? `${area.radiusKm || 10} किमी के अंदर कोई नतीजा नहीं मिला। ` : `No ${tab === 'people' ? tr("skill listings") : tr("kaam posts")} matched within ${area.radiusKm || 10} km. `}
                 {!savedOnly &&
                   (tab === 'people' && availableNow
                     ? tr("Try turning off \"Available now\" or widening your radius.")
@@ -1771,13 +1773,13 @@ export default function Home() {
                 const locStr = `${item.locality || ''} ${item.city || ''}`;
                 const showPin = item.pincode && !locStr.includes(item.pincode);
                 const locLabel = [item.locality, item.city, showPin ? item.pincode : '']
-                  .filter(Boolean)
+                  .map(localize).filter(Boolean)
                   .join(', ');
                 const amount = Number(item.rate ?? item.budget ?? 0);
                 const formattedAmount = Number.isFinite(amount)
                   ? amount.toLocaleString('en-IN')
                   : String(item.rate ?? item.budget ?? '');
-                const postedAgo = formatRelativeTime(item.created_at);
+                const postedAgo = formatRelativeTime(item.created_at, language);
                 const profileHref = !item.is_demo && (item.provider_code || item.hirer_code || item.user_id)
                   ? `/u/${encodeURIComponent(item.provider_code || item.hirer_code || item.user_id)}`
                   : '';
@@ -1870,7 +1872,7 @@ export default function Home() {
                       <div className="card-tags">
                         {postedAgo && <span className="time-tag">{postedAgo}</span>}
                         {item.is_demo && <span className="demo-tag">{tr("Sample")}</span>}
-                        <span className="tag">{item.category}</span>
+                        <span className="tag">{tr(item.category)}</span>
                       </div>
                     </div>
 
@@ -1878,15 +1880,15 @@ export default function Home() {
                       <h3>
                         {itemHref ? (
                           <Link href={itemHref} prefetch={false} className="card-title-btn">
-                            {item.title}
+                            {localize(item.title)}
                           </Link>
                         ) : (
                           <button type="button" className="card-title-btn" onClick={() => openDetails(item)}>
-                            {item.title}
+                            {localize(item.title)}
                           </button>
                         )}
                       </h3>
-                      <p>{item.description}</p>
+                      <p>{localize(item.description)}</p>
 
                       <div className="job-badges">
                         <span>
@@ -2238,8 +2240,8 @@ export default function Home() {
       <ModalDialog
         open={Boolean(detailItem)}
         onClose={() => setDetailItem(null)}
-        eyebrow={detailItem ? detailItem.category : ''}
-        title={detailItem ? detailItem.title : ''}
+        eyebrow={detailItem ? tr(detailItem.category) : ''}
+        title={detailItem ? localize(detailItem.title) : ''}
         className="detail-dialog"
         idPrefix="detail"
       >
@@ -2274,7 +2276,7 @@ export default function Home() {
                     const locText = `${addr} ${detailItem.city || ''} ${detailItem.state || ''}`;
                     const includePin = detailItem.pincode && !locText.includes(detailItem.pincode);
                     return [addr, detailItem.city, detailItem.state, includePin ? detailItem.pincode : '', detailItem.country]
-                      .filter(Boolean)
+                      .map(localize).filter(Boolean)
                       .join(', ');
                   })()}
                 </span>
@@ -2297,7 +2299,7 @@ export default function Home() {
                 </span>
               )}
               {detailItem.created_at && (
-                <span className="detail-meta-chip">{tr("Posted")} {formatRelativeTime(detailItem.created_at)}</span>
+                <span className="detail-meta-chip">{tr("Posted")} {formatRelativeTime(detailItem.created_at, language)}</span>
               )}
               <button type="button" className="detail-share-chip" onClick={() => shareItem(detailItem)}>
                 <Share2 size={13} aria-hidden="true" />
@@ -2323,9 +2325,9 @@ export default function Home() {
               )}
             </div>
 
-            {detailItem.photo_id && <img alt={detailItem.title} src={base+'/listings/'+detailItem.id+'/photo?v='+detailItem.photo_id}
+            {detailItem.photo_id && <img alt={localize(detailItem.title)} src={base+'/listings/'+detailItem.id+'/photo?v='+detailItem.photo_id}
               style={{maxWidth:'100%',maxHeight:360,objectFit:'contain'}} />}
-            <p className="detail-desc">{detailItem.description}</p>
+            <p className="detail-desc">{localize(detailItem.description)}</p>
 
             {(Number.isFinite(detailItem.provider_experience_years) ||
               detailItem.experience_note ||
