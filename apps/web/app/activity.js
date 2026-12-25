@@ -1,6 +1,6 @@
 'use client';
 import PaymentMode from './payment-mode';
-import { verifyCheckout } from './checkout';
+import { settleBalance } from './checkout';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useMemo, useState } from 'react';
 import Select from './select';
@@ -32,8 +32,6 @@ export default function Activity({ token }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [payments, setPayments] = useState([]);
   const [settleTarget, setSettleTarget] = useState(null);
-  const [settleMethod, setSettleMethod] = useState('upi');
-  const [settleRef, setSettleRef] = useState('');
 
   async function call(path, method = 'GET', body) {
     const r = await apiFetch(base + path, {
@@ -533,8 +531,6 @@ export default function Activity({ token }) {
                             type="button"
                             className="btn-primary-sm"
                             onClick={() => {
-                              setSettleMethod('upi');
-                              setSettleRef('');
                               setSettleTarget(x);
                             }}
                           >
@@ -736,21 +732,17 @@ export default function Activity({ token }) {
                         {p.receipt_no} · {p.target_title || 'Booking payment'}
                       </p>
                       <small>
-                        <span className={`pay-pill ${p.balance_due === 0 ? 'is-settled' : 'is-fee'}`}>
-                          {p.payment_mode === 'full_advance'
-                            ? 'Full Advance'
-                            : p.payment_mode === 'balance_settlement'
-                            ? 'Balance Settled'
-                            : 'Platform Fee Paid'}
+                        <span className="pay-pill">
+                          {p.payment_mode === 'full_advance' ? 'Full advance' :
+                           p.payment_mode === 'balance_settlement' ? 'Balance' : 'Platform fee'}
+                          {' · '}{p.status || 'Unconfirmed'}
                         </span>
-                        <span>
-                          {' '}
-                          · Paid ₹{Number(p.amount_paid_now || 0).toLocaleString('en-IN')} via{' '}
-                          {String(p.payment_method || 'upi').toUpperCase()}
+                        <span> · ₹{Number(p.amount_paid_now || 0).toLocaleString('en-IN')}
+                          {p.payment_method && ' · '+p.payment_method.toUpperCase()}
                         </span>
-                        {Number(p.balance_due) > 0 && (
-                          <span> · Due later ₹{Number(p.balance_due).toLocaleString('en-IN')}</span>
-                        )}
+                        {p.razorpay_payment_id && <span> · {p.razorpay_payment_id}</span>}
+                        {p.status === 'paid' && Number(p.balance_due)>0 &&
+                          <span> · Due later ₹{Number(p.balance_due).toLocaleString('en-IN')}</span>}
                       </small>
                     </div>
                   </div>
@@ -775,11 +767,7 @@ export default function Activity({ token }) {
               e.preventDefault();
               setSaving(true);
               try {
-                const result = await call(`/bookings/${settleTarget.id}/settle-balance`, 'POST', {
-                  paymentMethod: settleMethod,
-                  paymentAccount: settleRef.trim(),
-                });
-                if (result.razorpay) await verifyCheckout(base, token, result.razorpay);
+                await settleBalance(base,token,settleTarget);
                 setSettleTarget(null);
                 await refresh();
               } catch (err) {
@@ -793,27 +781,6 @@ export default function Activity({ token }) {
               Remaining service balance: <strong>₹{Number(settleTarget.balance_due || 0).toLocaleString('en-IN')}</strong>
             </p>
             <PaymentMode />
-            <Select
-              showLabel
-              label="Payment method"
-              value={settleMethod}
-              onChange={setSettleMethod}
-              options={[
-                { value: 'upi', label: 'UPI (GPay / PhonePe / Paytm)' },
-                { value: 'card', label: 'Debit / Credit Card' },
-                { value: 'netbanking', label: 'NetBanking' },
-                { value: 'wallet', label: 'Wallet' },
-              ]}
-            />
-            <label>
-              <span>Reference / UPI ID (optional)</span>
-              <input
-                maxLength={80}
-                placeholder="e.g. vijay@upi"
-                value={settleRef}
-                onChange={(e) => setSettleRef(e.target.value)}
-              />
-            </label>
             <button disabled={saving} type="submit" className="button dark">
               {saving ? 'Processing…' : `Pay ₹${Number(settleTarget.balance_due || 0).toLocaleString('en-IN')} now`}
             </button>

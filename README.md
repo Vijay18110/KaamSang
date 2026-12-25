@@ -118,3 +118,9 @@ The API simulates checkout without keys outside production. With `NODE_ENV=produ
 - In My Posts, add a JPEG, PNG or WebP file up to 5 MB to an owned skill. The API decodes and re-encodes it as WebP, with a maximum output size of 1000 × 800 pixels. Check the skill detail page, then replace or remove the image.
 - Publish work with a screening question. Sign in as another demo user to answer it, then check the response in Activity. Managers can select several visible applications and shortlist them together. Each uses the existing permission and state checks.
 - To test discovery, block a demo member and refresh both feeds. To test content moderation, use a separately configured admin account and a disposable demo record. Resolving with Hide checked also hides the reported content. No restore UI is available yet.
+
+### Web checkout on the hosted API
+
+The Vercel API uses `GET /payments/razorpay/config` for the public key and `GET /payments/quote` for pricing. The web client requests a Razorpay order for `booking_checkout` or `balance_settlement`, checks the quoted INR amount in paise, opens hosted checkout and submits the proof with the internal payment ID to `/payments/razorpay/verify`. Only the server verifies payment. Cancellation and failure reports go to `/payments/razorpay/fail`. No Razorpay secret belongs in the web environment.
+
+Use `node --test apps/web/test/razorpay.test.mjs` for simulated checks. Never test with a live card or UPI account. If verification loses connectivity, retry in the same tab without refreshing. The proof is held in memory only. After a reload check Activity and reconcile any debits before creating another order. For the local API, use `NEXT_PUBLIC_API_URL=/api/v1` and the local provider configuration above.

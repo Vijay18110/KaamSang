@@ -109,8 +109,6 @@ function buildDefaults(modal, area, me, selectedItem) {
       allowNegotiation: true,
       saveToProfile: profileIncomplete,
       paymentMode: 'platform_fee_only',
-      paymentMethod: 'upi',
-      paymentAccount: '',
     };
   }
   if (modal === 'report') return { reason: '' };
@@ -229,6 +227,7 @@ export default function ActionModalForm({
   }
 
   function submitForm(values) {
+    if (isBooking && !ready) return;
     if (isAuth) {
       onSubmitPayload(
         modal === 'auth/register'
@@ -316,8 +315,7 @@ export default function ActionModalForm({
         allowNegotiation: values.allowNegotiation !== false,
         saveToProfile: Boolean(values.saveToProfile),
         paymentMode: values.paymentMode || 'platform_fee_only',
-        paymentMethod: values.paymentMethod || 'upi',
-        paymentAccount: (values.paymentAccount || '').trim(),
+        expectedAmount: payableNow,
       });
     }
   }
@@ -332,11 +330,30 @@ export default function ActionModalForm({
   const cityVal = watch('city');
   const phoneVal = watch('contactPhone');
   const selectedPaymentMode = watch('paymentMode') || 'platform_fee_only';
-  const selectedPaymentMethod = watch('paymentMethod') || 'upi';
-  const rawRate = Number(selectedItem?.rate ?? selectedItem?.budget ?? 0);
-  const serviceAmount = Number.isFinite(rawRate) && rawRate > 0 ? Math.round(rawRate * 100) / 100 : 0;
-  const platformFee = serviceAmount <= 0 ? 29 : Math.min(299, Math.max(29, Math.round(serviceAmount * 0.05)));
-  const fullAdvanceTotal = serviceAmount + platformFee;
+  const [quote, setQuote] = useState(null);
+  const quoteKey = isBooking && selectedItem?.id
+    ? new URLSearchParams({[modal === 'booking' ? 'listingId' : 'workPostId']:selectedItem.id}).toString()
+    : '';
+  useEffect(() => {
+    if (!quoteKey) return;
+    const controller = new AbortController();
+    const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+    setQuote(null);
+    fetch(base + '/payments/quote?' + quoteKey, {signal:controller.signal,cache:'no-store'})
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || data.currency !== 'INR' ||
+            ![data.serviceAmount,data.platformFeeTotal,data.fullAdvanceTotal].every(n=>Number.isFinite(n) && n>=0))
+          throw Error('Invalid quote');
+        if (!controller.signal.aborted) setQuote({...data,key:quoteKey});
+      })
+      .catch(()=>{if(!controller.signal.aborted)setQuote({error:true});});
+    return ()=>controller.abort();
+  },[quoteKey]);
+  const ready = Boolean(quoteKey && quote?.key === quoteKey);
+  const serviceAmount = ready ? quote.serviceAmount : 0;
+  const platformFee = ready ? quote.platformFeeTotal : 0;
+  const fullAdvanceTotal = ready ? quote.fullAdvanceTotal : 0;
   const payableNow = selectedPaymentMode === 'full_advance' ? fullAdvanceTotal : platformFee;
   const balanceDue = selectedPaymentMode === 'full_advance' ? 0 : serviceAmount;
   const hasSavedBookingProfile = Boolean(me?.phone && (me?.city || me?.address));
@@ -735,47 +752,13 @@ export default function ActionModalForm({
               </div>
 
               <PaymentMode />
-              <div className="payment-methods-row" role="group" aria-label="Payment method">
-                {[
-                  { id: 'upi', label: 'UPI', Icon: Smartphone },
-                  { id: 'card', label: 'Card', Icon: CreditCard },
-                  { id: 'netbanking', label: 'NetBanking', Icon: Landmark },
-                  { id: 'wallet', label: 'Wallet', Icon: Wallet },
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`payment-method-chip ${selectedPaymentMethod === id ? 'is-active' : ''}`}
-                    onClick={() => setValue('paymentMethod', id)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <input
-                type="text"
-                className="payment-ref-input"
-                maxLength={80}
-                placeholder={
-                  selectedPaymentMethod === 'upi'
-                    ? 'Optional UPI ID (e.g. vijay@upi)'
-                    : selectedPaymentMethod === 'card'
-                    ? 'Optional Card label (e.g. Visa **** 4242)'
-                    : 'Optional Bank / Wallet reference'
-                }
-                aria-label="Optional payment account reference"
-                {...register('paymentAccount')}
-              />
-
               <div className="payment-summary-strip">
                 <div>
                   <span>Service Rate</span>
                   <span>₹{serviceAmount.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span>Platform Fee (5%, ₹29–₹299)</span>
+                  <span>Platform fee</span>
                   <span>₹{platformFee.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="is-total">
@@ -1076,8 +1059,8 @@ export default function ActionModalForm({
       )}
 
       {isBooking && bookingStep === 'details' ? (
-        <button className="button dark span-full" type="button" onClick={goToPaymentStep}>
-          Continue to Payment (₹{payableNow.toLocaleString('en-IN')})
+        <button className="button dark span-full" type="button" disabled={!ready} onClick={goToPaymentStep}>
+          {ready ? `Continue to Payment (₹${payableNow.toLocaleString('en-IN')})` : quote?.error ? 'Quote unavailable. Reopen to retry.' : 'Loading price…'}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       ) : isBooking && bookingStep === 'payment' ? (
@@ -1090,10 +1073,10 @@ export default function ActionModalForm({
           >
             <ArrowLeft size={15} aria-hidden="true" /> Back
           </button>
-          <button className="button dark" type="submit" disabled={submitting}>
+          <button className="button dark" type="submit" disabled={submitting || !ready}>
             {submitting
               ? 'Processing payment & booking…'
-              : `Pay ₹${payableNow.toLocaleString('en-IN')} & Confirm booking`}
+              : `Pay ₹${payableNow.toLocaleString('en-IN')} & Request booking`}
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
