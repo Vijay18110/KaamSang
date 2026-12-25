@@ -1,3 +1,4 @@
+import { LanguageProvider } from './language';
 import './styles.css';
 import ThemeBootstrap from './theme-bootstrap';
 
@@ -75,7 +76,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <ThemeBootstrap />
-        {children}
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

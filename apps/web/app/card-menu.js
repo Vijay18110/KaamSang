@@ -1,8 +1,10 @@
 'use client';
+import { useLanguage } from './language';
 import { useEffect, useId, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
-export default function CardMenu({ items = [], label = 'More actions' }) {
+export default function CardMenu({ items = [], label = "More actions" }) {
+  const { tr } = useLanguage();
   const menuId = useId();
   const triggerId = `${menuId}-trigger`;
   const triggerRef = useRef(null);
@@ -115,11 +117,11 @@ export default function CardMenu({ items = [], label = 'More actions' }) {
         id={triggerId}
         type="button"
         className={`card-more-trigger ${isOpen ? 'is-open' : ''}`}
-        aria-label={label}
+        aria-label={tr(label)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={menuId}
-        data-tip={isOpen ? undefined : label}
+        data-tip={isOpen ? undefined : tr(label)}
         data-tip-pos="left"
         onClick={handleTriggerClick}
       >

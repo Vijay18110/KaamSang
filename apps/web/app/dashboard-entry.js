@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 
 import { useEffect, useState } from 'react';
 import Activity from './activity';
@@ -11,6 +12,7 @@ import AuthShowcase from './auth-showcase';
 const components = { activity: Activity, posts: Manage, profile: Profile, business: Business };
 
 export default function DashboardEntry({ section }) {
+  const { tr } = useLanguage();
   const [token, setToken] = useState(null);
 
   useEffect(() => {
@@ -28,8 +30,8 @@ export default function DashboardEntry({ section }) {
 
   if (token === null) {
     return (
-      <DashboardShell section={section} title="Loading workspace" description="Fetching your latest kaam & profile updates.">
-        <div className="page-loading">Loading…</div>
+      <DashboardShell section={section} title={tr("Loading workspace")} description={tr("Fetching your latest kaam & profile updates.")}>
+        <div className="page-loading">{tr("Loading…")}</div>
       </DashboardShell>
     );
   }
@@ -38,8 +40,8 @@ export default function DashboardEntry({ section }) {
     return (
       <DashboardShell
         section={section}
-        title="Sign in to continue"
-        description="Unlock your bookings, kaam posts, weekly slots & team workspace."
+        title={tr("Sign in to continue")}
+        description={tr("Unlock your bookings, kaam posts, weekly slots & team workspace.")}
       >
         <AuthShowcase
           initialMode="login"

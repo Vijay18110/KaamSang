@@ -1,4 +1,5 @@
 'use client';
+import { LanguageSwitch, useLanguage } from './language';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,6 +36,7 @@ export default function AppShell({
   user: userProp = undefined,
   children,
 }) {
+  const { tr } = useLanguage();
   const router = useRouter();
   const [quickQuery, setQuickQuery] = useState('');
   const [token, setToken] = useState('');
@@ -98,7 +100,7 @@ export default function AppShell({
   const shortName =
     (activeUser?.name || '').trim().split(/\s+/)[0] ||
     activeUser?.user_code ||
-    'Profile';
+    tr("Profile");
   const initial = (activeUser?.name || activeUser?.email || 'K').trim().charAt(0).toUpperCase();
 
   async function handleSignOut() {
@@ -144,13 +146,13 @@ export default function AppShell({
   return (
     <div className="ks-market-shell">
       <a href="#ks-page-content" className="ks-pulse-skip">
-        Skip to content
+        {tr("Skip to content")}
       </a>
 
       <header className="ks-pulse-header">
         <div className="ks-pulse-header-inner">
           <div className="ks-pulse-header-left">
-            <Link href="/" className="ks-pulse-brand" aria-label="KaamSang Home">
+            <Link href="/" className="ks-pulse-brand" aria-label={tr("KaamSang Home")}>
               <span className="ks-pulse-brand-icon" aria-hidden="true">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
@@ -160,11 +162,11 @@ export default function AppShell({
                 <strong>
                   kaam<span>sang</span>
                 </strong>
-                <small>WORK &amp; TALENT</small>
+                <small>{tr("WORK & TALENT")}</small>
               </span>
             </Link>
 
-            {title && title !== 'Explore Kaam' && (
+            {title && title !== tr('Explore Kaam') && (
               <span className="ks-header-crumb" aria-hidden="true">
                 <span>/</span>
                 <strong>{title}</strong>
@@ -178,7 +180,7 @@ export default function AppShell({
                 <Search size={15} className="ks-pulse-search-icon" aria-hidden="true" />
                 <input
                   type="search"
-                  aria-label={headerSearch.ariaLabel || 'Search kaam or workers'}
+                  aria-label={headerSearch.ariaLabel || tr("Search kaam or workers")}
                   placeholder={headerSearch.placeholder || 'Search kaam, KS code…'}
                   value={headerSearch.value}
                   onChange={(e) => headerSearch.onChange(e.target.value)}
@@ -200,36 +202,37 @@ export default function AppShell({
             {headerExtra}
 
             <div className="ks-pulse-actions">
-              <div className="ks-appearance-switch" role="radiogroup" aria-label="Workspace appearance">
+              <LanguageSwitch />
+              <div className="ks-appearance-switch" role="radiogroup" aria-label={tr("Workspace appearance")}>
                 <button
                   type="button"
                   role="radio"
                   aria-checked={appearanceMode === 'light'}
-                  aria-label="Light mode"
-                  title="Light mode"
+                  aria-label={tr("Light mode")}
+                  title={tr("Light mode")}
                   onClick={() => handleAppearanceSelect('light')}
                 >
                   <Sun size={15} aria-hidden="true" />
-                  <span>Light</span>
+                  <span>{tr("Light")}</span>
                 </button>
                 <button
                   type="button"
                   role="radio"
                   aria-checked={appearanceMode === 'dark'}
-                  aria-label="Dark mode"
-                  title="Dark mode"
+                  aria-label={tr("Dark mode")}
+                  title={tr("Dark mode")}
                   onClick={() => handleAppearanceSelect('dark')}
                 >
                   <Moon size={15} aria-hidden="true" />
-                  <span>Dark</span>
+                  <span>{tr("Dark")}</span>
                 </button>
               </div>
 
               <Link
                 href="/theme-builder"
                 className={`ks-pulse-icon-btn ${activeNav === 'theme' ? 'is-active' : ''}`}
-                aria-label="Theme Studio"
-                data-tip="Theme Studio"
+                aria-label={tr("Theme Studio")}
+                data-tip={tr("Theme Studio")}
                 data-tip-pos="bottom"
               >
                 <Palette size={16} aria-hidden="true" />
@@ -239,8 +242,8 @@ export default function AppShell({
                 <Link
                   href="/dashboard/activity"
                   className="ks-pulse-icon-btn"
-                  aria-label={effectiveUnread > 0 ? `${effectiveUnread} unread notifications` : 'Notifications & activity'}
-                  data-tip="Notifications & activity"
+                  aria-label={effectiveUnread > 0 ? `${effectiveUnread} unread notifications` : tr("Notifications & activity")}
+                  data-tip={tr("Notifications & activity")}
                   data-tip-pos="bottom"
                 >
                   <Bell size={16} aria-hidden="true" />
@@ -254,7 +257,7 @@ export default function AppShell({
 
               {activeUser ? (
                 <>
-                  <Link href="/dashboard/profile" className="ks-pulse-profile-btn" title="Open profile & slots">
+                  <Link href="/dashboard/profile" className="ks-pulse-profile-btn" title={tr("Open profile & slots")}>
                     <span className="ks-pulse-avatar sm" aria-hidden="true">
                       {activeUser.avatar_url ? <img src={activeUser.avatar_url} alt="" /> : initial}
                     </span>
@@ -264,8 +267,8 @@ export default function AppShell({
                   <button
                     type="button"
                     className="ks-pulse-icon-btn hide-xs"
-                    aria-label="Sign out"
-                    title="Sign out"
+                    aria-label={tr("Sign out")}
+                    title={tr("Sign out")}
                     onClick={handleSignOut}
                   >
                     <LogOut size={15} aria-hidden="true" />
@@ -279,14 +282,14 @@ export default function AppShell({
                     onClick={() => triggerAuth('auth/login')}
                   >
                     <LogIn size={14} aria-hidden="true" />
-                    <span>Log in</span>
+                    <span>{tr("Log in")}</span>
                   </button>
                   <button
                     type="button"
                     className="button dark small hide-sm"
                     onClick={() => triggerAuth('auth/register')}
                   >
-                    <span>Join Free</span>
+                    <span>{tr("Join Free")}</span>
                     <ArrowUpRight size={14} aria-hidden="true" />
                   </button>
                 </div>
@@ -299,8 +302,8 @@ export default function AppShell({
       <main id="ks-page-content" tabIndex={-1} className="ks-pulse-content">
         {children}
         <footer className="ks-pulse-footer">
-          <p>kaamsang · Work &amp; Talent Marketplace</p>
-          <span>Transparent local kaam, verified skills, live slots &amp; theme customization</span>
+          <p>{tr("kaamsang · Work & Talent Marketplace")}</p>
+          <span>{tr("Transparent local kaam, verified skills, live slots & theme customization")}</span>
         </footer>
       </main>
 

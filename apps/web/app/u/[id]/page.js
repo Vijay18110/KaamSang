@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '../../language';
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -45,6 +46,7 @@ const PROFILE_TABS = [
 ];
 
 export default function PublicUserProfilePage() {
+  const { tr } = useLanguage();
   const params = useParams();
   const identifier = decodeURIComponent(String(params?.id || ''));
   const [data, setData] = useState(null);
@@ -70,7 +72,7 @@ export default function PublicUserProfilePage() {
     fetch(`${API_BASE}/users/${encodeURIComponent(identifier)}/public`)
       .then(async (res) => {
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Profile not found');
+        if (!res.ok) throw new Error(json.error || tr("Profile not found"));
         if (alive) setData(json);
       })
       .catch((err) => {
@@ -97,12 +99,12 @@ export default function PublicUserProfilePage() {
   const statusInfo = availabilityMeta(avail?.status);
 
   return (
-    <AppShell activeNav="" title={user ? `${user.name}` : 'Public Profile'}>
+    <AppShell activeNav="" title={user ? `${user.name}` : tr("Public Profile")}>
       <div className="pub-main">
         <div className="pub-breadcrumb">
           <Link href="/" className="pub-back-link">
             <ArrowLeft size={15} aria-hidden="true" />
-            <span>Back to Explore</span>
+            <span>{tr("Back to Explore")}</span>
           </Link>
           {user && (
             <CopyShareBar
@@ -125,10 +127,10 @@ export default function PublicUserProfilePage() {
         ) : error || !user ? (
           <div className="pub-error-card">
             <UserCheck size={28} aria-hidden="true" />
-            <h1>Public profile not found</h1>
+            <h1>{tr("Public profile not found")}</h1>
             <p>{error || 'This member link may be invalid or no longer active.'}</p>
             <Link href="/" className="button dark small">
-              Browse KaamSang
+              {tr("Browse KaamSang")}
             </Link>
           </div>
         ) : (
@@ -183,7 +185,7 @@ export default function PublicUserProfilePage() {
                   {isOwner ? (
                     <Link href="/dashboard/profile" className="button dark small">
                       <Edit3 size={14} aria-hidden="true" />
-                      <span>Edit My Profile</span>
+                      <span>{tr("Edit My Profile")}</span>
                     </Link>
                   ) : (
                     <>
@@ -193,7 +195,7 @@ export default function PublicUserProfilePage() {
                           className="button dark small"
                           onClick={() => openAction('booking', listings[0])}
                         >
-                          <span>Request Booking</span>
+                          <span>{tr("Request Booking")}</span>
                           <ArrowRight size={14} aria-hidden="true" />
                         </button>
                       )}
@@ -204,13 +206,13 @@ export default function PublicUserProfilePage() {
                           onClick={() => openAction('contact', listings[0])}
                         >
                           <MessageSquare size={14} aria-hidden="true" />
-                          <span>Request Contact</span>
+                          <span>{tr("Request Contact")}</span>
                         </button>
                       )}
                       {user.is_available && user.phone && /^\+[1-9]\d{7,14}$/.test(user.phone) && (
                         <a href={`tel:${user.phone}`} className="button outline small">
                           <Phone size={14} aria-hidden="true" />
-                          <span>Call {user.phone}</span>
+                          <span>{tr("Call")} {user.phone}</span>
                         </a>
                       )}
                       <button
@@ -219,7 +221,7 @@ export default function PublicUserProfilePage() {
                         onClick={() => openAction('report', { id: user.id, _targetType: 'user' })}
                       >
                         <Flag size={13} aria-hidden="true" />
-                        <span>Report</span>
+                        <span>{tr("Report")}</span>
                       </button>
                     </>
                   )}
@@ -228,27 +230,27 @@ export default function PublicUserProfilePage() {
 
               <div className="pub-stats-grid">
                 <div className="pub-stat-box">
-                  <small>Completed Kaam</small>
+                  <small>{tr("Completed Kaam")}</small>
                   <strong>{stats.completed_bookings || 0}</strong>
                 </div>
                 <div className="pub-stat-box">
-                  <small>Active Skills</small>
+                  <small>{tr("Active Skills")}</small>
                   <strong>{stats.active_listings || 0}</strong>
                 </div>
                 <div className="pub-stat-box">
-                  <small>Published Kaam</small>
+                  <small>{tr("Published Kaam")}</small>
                   <strong>{stats.published_posts || 0}</strong>
                 </div>
                 <div className="pub-stat-box">
-                  <small>Weekly Slots</small>
+                  <small>{tr("Weekly Slots")}</small>
                   <strong>{avail?.slots?.length || 0}</strong>
                 </div>
                 <div className="pub-stat-box">
-                  <small>Member Since</small>
+                  <small>{tr("Member Since")}</small>
                   <strong>
                     {stats.member_since
                       ? new Date(stats.member_since).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
-                      : 'Verified'}
+                      : tr("Verified")}
                   </strong>
                 </div>
               </div>
@@ -300,7 +302,7 @@ export default function PublicUserProfilePage() {
                     <div className="pub-subsection">
                       <h3>
                         <Award size={16} aria-hidden="true" />
-                        Work Experience History
+                        {tr("Work Experience History")}
                       </h3>
                       <div className="pub-timeline">
                         {user.experiences.map((exp) => (
@@ -325,7 +327,7 @@ export default function PublicUserProfilePage() {
                     <div className="pub-subsection">
                       <h3>
                         <Building2 size={16} aria-hidden="true" />
-                        Organizations &amp; Teams
+                        {tr("Organizations & Teams")}
                       </h3>
                       <div className="pub-org-grid">
                         {organizations.map((org) => (
@@ -349,7 +351,7 @@ export default function PublicUserProfilePage() {
                   <div className="pub-panel-head-row">
                     <h2>
                       <Calendar size={17} aria-hidden="true" />
-                      Availability &amp; Slots
+                      {tr("Availability & Slots")}
                     </h2>
                     <button type="button" className="text-btn" onClick={() => setActiveTab('slots')}>
                       Full week →
@@ -375,7 +377,7 @@ export default function PublicUserProfilePage() {
                   </div>
                   {isOwner && (
                     <Link href="/dashboard/profile" className="button outline small">
-                      Manage My Slots
+                      {tr("Manage My Slots")}
                     </Link>
                   )}
                 </div>
@@ -393,7 +395,7 @@ export default function PublicUserProfilePage() {
                   <h2>Offered Skills ({listings.length})</h2>
                   {isOwner && (
                     <Link href="/dashboard/posts" className="button outline small">
-                      Manage Skills
+                      {tr("Manage Skills")}
                     </Link>
                   )}
                 </div>
@@ -427,13 +429,13 @@ export default function PublicUserProfilePage() {
                           {Number.isFinite(item.experience_years) && (
                             <span>
                               <Award size={13} aria-hidden="true" />
-                              {item.experience_years} yrs exp
+                              {item.experience_years} {tr("yrs exp")}
                             </span>
                           )}
                         </div>
                         <footer className="pub-entity-actions">
                           <Link href={publicSkillHref(item.id)} prefetch={false} className="button outline small">
-                            View Full Skill Page
+                            {tr("View Full Skill Page")}
                           </Link>
                           {!isOwner && user.is_available && (
                             <button
@@ -441,7 +443,7 @@ export default function PublicUserProfilePage() {
                               className="button dark small"
                               onClick={() => openAction('booking', item)}
                             >
-                              Request Booking
+                              {tr("Request Booking")}
                             </button>
                           )}
                         </footer>
@@ -458,7 +460,7 @@ export default function PublicUserProfilePage() {
                   <h2>Published Kaam ({workPosts.length})</h2>
                   {isOwner && (
                     <Link href="/dashboard/posts" className="button outline small">
-                      Manage Kaam Posts
+                      {tr("Manage Kaam Posts")}
                     </Link>
                   )}
                 </div>
@@ -502,7 +504,7 @@ export default function PublicUserProfilePage() {
                         </div>
                         <footer className="pub-entity-actions">
                           <Link href={publicKaamHref(post.id)} prefetch={false} className="button outline small">
-                            View Full Kaam Page
+                            {tr("View Full Kaam Page")}
                           </Link>
                           {!isOwner && user.is_available && (
                             <button
@@ -510,7 +512,7 @@ export default function PublicUserProfilePage() {
                               className="button dark small"
                               onClick={() => openAction('apply', post)}
                             >
-                              Apply for Kaam
+                              {tr("Apply for Kaam")}
                             </button>
                           )}
                         </footer>
@@ -523,7 +525,7 @@ export default function PublicUserProfilePage() {
 
             {activeTab === 'reviews' && (
               <section className="pub-panel-card" role="tabpanel" aria-labelledby="pub-tab-reviews">
-                <h2>Public Reviews &amp; Trust Rating</h2>
+                <h2>{tr("Public Reviews & Trust Rating")}</h2>
                 <ReviewsSection reviews={reviews} ratingSummary={ratingSummary} />
               </section>
             )}

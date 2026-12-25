@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -36,6 +37,7 @@ export default function LocationMap({
   onConfirm,
   onClose,
 }) {
+  const { tr } = useLanguage();
   const element = useRef(null);
   const map = useRef(null);
   const marker = useRef(null);
@@ -381,7 +383,7 @@ export default function LocationMap({
   const hasCoords = Number.isFinite(value?.lat) && Number.isFinite(value?.lng);
   const pinSummary = hasCoords
     ? [value.locality, value.city].filter(Boolean).join(', ') || `${value.lat.toFixed(4)}, ${value.lng.toFixed(4)}`
-    : 'Pick a spot on the map';
+    : tr("Pick a spot on the map");
 
   const locateBtn = (
     <button
@@ -392,7 +394,7 @@ export default function LocationMap({
       disabled={locating}
     >
       <LocateFixed size={16} aria-hidden="true" />
-      <span>{locating ? 'Detecting GPS…' : 'Use current location'}</span>
+      <span>{locating ? tr("Detecting GPS…") : tr("Use current location")}</span>
     </button>
   );
 
@@ -401,8 +403,8 @@ export default function LocationMap({
       <Search size={15} aria-hidden="true" />
       <input
         type="search"
-        aria-label="Search city or neighbourhood"
-        placeholder="Search city, town, pincode, or area..."
+        aria-label={tr("Search city or neighbourhood")}
+        placeholder={tr("Search city, town, pincode, or area...")}
         value={searchText}
         onChange={(e) => setSearchText(e.target.value)}
       />
@@ -412,7 +414,7 @@ export default function LocationMap({
         data-tip-pos="left"
         disabled={searching || !searchText.trim()}
       >
-        {searching ? '…' : 'Find'}
+        {searching ? '…' : tr("Find")}
       </button>
     </form>
   );
@@ -427,14 +429,14 @@ export default function LocationMap({
       {fullScreen && (
         <div className="ks-map-top-hint" aria-hidden="true">
           <Navigation size={13} />
-          <span>Tap map or drag pin to set your area</span>
+          <span>{tr("Tap map or drag pin to set your area")}</span>
         </div>
       )}
       <div className="map-floating-controls" role="group" aria-label="Map zoom controls">
         <button
           type="button"
-          aria-label="Zoom in"
-          data-tip="Zoom in"
+          aria-label={tr("Zoom in")}
+          data-tip={tr("Zoom in")}
           data-tip-pos="left"
           onClick={() => map.current?.zoomIn()}
         >
@@ -442,8 +444,8 @@ export default function LocationMap({
         </button>
         <button
           type="button"
-          aria-label="Zoom out"
-          data-tip="Zoom out"
+          aria-label={tr("Zoom out")}
+          data-tip={tr("Zoom out")}
           data-tip-pos="left"
           onClick={() => map.current?.zoomOut()}
         >
@@ -467,7 +469,7 @@ export default function LocationMap({
             <strong>{pinSummary}</strong>
             <small>
               {hasCoords ? `${value.lat.toFixed(4)}, ${value.lng.toFixed(4)} · ` : ''}
-              Within {radiusKm} km radius
+              {tr("Within")} {radiusKm} {tr("km radius")}
             </small>
           </div>
         </div>
@@ -485,16 +487,16 @@ export default function LocationMap({
                 <MapPin size={20} />
               </div>
               <div>
-                <span>YOUR LOCATION</span>
-                <strong>Find kaam nearby</strong>
+                <span>{tr("YOUR LOCATION")}</span>
+                <strong>{tr("Find kaam nearby")}</strong>
               </div>
             </div>
             {onClose && (
               <button
                 type="button"
                 className="area-drawer-close"
-                aria-label="Close location panel"
-                data-tip="Close (Esc)"
+                aria-label={tr("Close location panel")}
+                data-tip={tr("Close (Esc)")}
                 data-tip-pos="left"
                 onClick={onClose}
               >
@@ -506,10 +508,10 @@ export default function LocationMap({
           <div className="ks-loc-body">
             <div className="ks-loc-hero-text">
               <div className="area-drawer-kicker">
-                <span aria-hidden="true" /> YOUR NEIGHBOURHOOD
+                <span aria-hidden="true" /> {tr("YOUR NEIGHBOURHOOD")}
               </div>
               <h1 id="area-title">
-                Choose your area<span>.</span>
+                {tr("Choose your area")}<span>.</span>
               </h1>
               <p id="area-description">
                 Pinpoint your location on the full-screen map, search any locality, or pick a city below.
@@ -521,7 +523,7 @@ export default function LocationMap({
                 <Sparkles size={16} />
               </div>
               <div className="ks-loc-pin-meta">
-                <small>ACTIVE SEARCH PIN</small>
+                <small>{tr("ACTIVE SEARCH PIN")}</small>
                 <strong>{pinSummary}</strong>
               </div>
               <span className="ks-loc-radius-badge">{radiusKm} km</span>
@@ -533,7 +535,7 @@ export default function LocationMap({
             </div>
 
             <div className="ks-loc-section">
-              <span className="ks-loc-label">Quick cities</span>
+              <span className="ks-loc-label">{tr("Quick cities")}</span>
               <div className="ks-loc-city-grid" role="group" aria-label="Quick city selection">
                 {QUICK_CITIES.map((preset) => {
                   const isSelected =
@@ -561,8 +563,8 @@ export default function LocationMap({
             </div>
 
             <div className="ks-loc-section">
-              <span className="ks-loc-label">Search radius</span>
-              <div className="ks-loc-radius-pills" role="group" aria-label="Search radius">
+              <span className="ks-loc-label">{tr("Search radius")}</span>
+              <div className="ks-loc-radius-pills" role="group" aria-label={tr("Search radius")}>
                 {[5, 10, 25, 50, 100].map((km) => (
                   <button
                     key={km}
@@ -591,7 +593,7 @@ export default function LocationMap({
               className="button dark ks-loc-confirm-btn"
               onClick={() => onConfirm?.()}
             >
-              <span>Show kaam near this pin</span>
+              <span>{tr("Show kaam near this pin")}</span>
               <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
@@ -633,10 +635,10 @@ export default function LocationMap({
       {mapStage}
 
       <div className="map-meta-row">
-        {!ready && !error && <small>Loading interactive map…</small>}
+        {!ready && !error && <small>{tr("Loading interactive map…")}</small>}
         {hasCoords ? (
           <small className="map-coordinates">
-            Pin: {pinSummary} · {radiusKm} km radius
+            Pin: {pinSummary} · {radiusKm} {tr("km radius")}
           </small>
         ) : (
           <small className="map-help">Tap anywhere on the map, drag the pin, or pick a city above.</small>

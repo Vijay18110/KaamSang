@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { checkout } from './checkout';
 
 import Link from 'next/link';
@@ -251,7 +252,8 @@ export function CopyShareBar({ shareTitle, shareUrlPath, codeToCopy }) {
   );
 }
 
-export function PublicHeader({ backLabel = 'Explore Kaam', backHref = '/' }) {
+export function PublicHeader({ backLabel = "Explore Kaam", backHref = '/' }) {
+  const { tr } = useLanguage();
   return (
     <header className="header top-bar">
       <div className="header-inner">
@@ -267,7 +269,7 @@ export function PublicHeader({ backLabel = 'Explore Kaam', backHref = '/' }) {
 
         <nav className="header-actions" aria-label="Public page navigation" style={{ display: 'flex' }}>
           <Link href={backHref} className="button outline small">
-            <span>{backLabel}</span>
+            <span>{tr(backLabel)}</span>
           </Link>
           <Link href="/theme-builder" className="text-btn hide-sm">
             <span>Theme</span>

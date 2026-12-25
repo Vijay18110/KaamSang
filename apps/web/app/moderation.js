@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
@@ -7,6 +8,7 @@ import ModalDialog from './ui-dialog';
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 export default function Moderation({ token, onClose }) {
+  const { tr } = useLanguage();
   const [reports, setReports] = useState([]);
   const [status, setStatus] = useState('open');
   const [notice, setNotice] = useState('');
@@ -135,7 +137,7 @@ export default function Moderation({ token, onClose }) {
                       setNote('');
                     }}
                   >
-                    Dismiss
+                    {tr("Dismiss")}
                   </button>
                 </div>
               )}
@@ -152,7 +154,7 @@ export default function Moderation({ token, onClose }) {
               Hide this {target.type.replace('_',' ')} from public view
             </label>
           )}
-          <h2>{target.action === 'resolved' ? 'Resolve' : 'Dismiss'} report</h2>
+          <h2>{target.action === 'resolved' ? 'Resolve' : tr("Dismiss")} report</h2>
           <p className="activity-empty">Record the reason for this moderation decision.</p>
           <label>
             <span>Decision note</span>
@@ -163,7 +165,7 @@ export default function Moderation({ token, onClose }) {
               Save decision
             </button>
             <button type="button" onClick={() => setTarget(null)}>
-              Cancel
+              {tr("Cancel")}
             </button>
           </div>
         </form>

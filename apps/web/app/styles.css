@@ -10032,3 +10032,36 @@ body {
 .booking-receipt-done .payment-summary-strip {
   text-align: left;
 }
+
+.ks-language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 2.2rem;
+  padding: .3rem .65rem;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: 600 .85rem/1.4 var(--font-body);
+  cursor: pointer;
+}
+.ks-language-switch:hover, .ks-language-switch:focus-visible {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+html:lang(hi) :is(h1,h2,h3,button,.glass-dock-label,.ks-pulse-eyebrow) {
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+@media (max-width: 620px) {
+  .ks-language-switch { padding: .2rem .4rem; font-size: .78rem; }
+  .ks-language-switch svg { display: none; }
+}
+@media (max-width: 480px) {
+  .ks-pulse-header-inner { row-gap: .3rem; }
+  .ks-pulse-header-right .ks-pulse-actions { flex-wrap: wrap; max-inline-size: 100%; }
+  .ks-auth-header-btns .button { padding-inline: .45rem; }
+  .ks-auth-header-btns .button svg { display: none; }
+}

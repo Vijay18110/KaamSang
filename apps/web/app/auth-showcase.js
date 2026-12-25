@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -25,6 +26,7 @@ export default function AuthShowcase({
   onModeChange,
   compact = false,
 }) {
+  const { tr } = useLanguage();
   const [mode, setMode] = useState(initialMode === 'register' ? 'register' : 'login');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -102,23 +104,23 @@ export default function AuthShowcase({
 
         <div className="ks-auth-float-pill top">
           <ShieldCheck size={14} />
-          <span>{mode === 'register' ? 'Free KS Code Ready' : 'Verified KS Profile'}</span>
+          <span>{mode === 'register' ? tr("Free KS Code Ready") : tr("Verified KS Profile")}</span>
         </div>
         <div className="ks-auth-float-pill bottom">
           <CalendarClock size={14} />
-          <span>{mode === 'register' ? 'Booking Slots Open' : 'Live 7-Day Availability'}</span>
+          <span>{mode === 'register' ? tr("Booking Slots Open") : tr("Live 7-Day Availability")}</span>
         </div>
 
         <div key={mode} className="ks-auth-visual-inner ks-auth-swap-anim">
           <span className="ks-auth-kicker">
             <Sparkles size={13} />
-            KAAM BHI, KAAMGAR BHI
+            {tr("KAAM BHI, KAAMGAR BHI")}
           </span>
           <h2>
-            {mode === 'register' ? 'Join your local work network.' : 'Welcome back to KaamSang.'}
+            {mode === 'register' ? tr("Join your local work network.") : tr("Welcome back to KaamSang.")}
           </h2>
           <p>
-            One verified profile unlocks local kaam postings, live weekly slot bookings, direct chat &amp; team hiring.
+            {tr("One verified profile unlocks local kaam postings, live weekly slot bookings, direct chat & team hiring.")}
           </p>
 
           <ul className="ks-auth-perks">
@@ -127,8 +129,8 @@ export default function AuthShowcase({
                 <ShieldCheck size={16} />
               </span>
               <div>
-                <strong>Reusable KS Member Code</strong>
-                <small>Auto-fills bookings, org invites &amp; public profile</small>
+                <strong>{tr("Reusable KS Member Code")}</strong>
+                <small>{tr("Auto-fills bookings, org invites & public profile")}</small>
               </div>
             </li>
             <li>
@@ -136,8 +138,8 @@ export default function AuthShowcase({
                 <CalendarClock size={16} />
               </span>
               <div>
-                <strong>Live 7-Day Slots &amp; Availability</strong>
-                <small>Get booked only when your schedule is open</small>
+                <strong>{tr("Live 7-Day Slots & Availability")}</strong>
+                <small>{tr("Get booked only when your schedule is open")}</small>
               </div>
             </li>
             <li>
@@ -145,8 +147,8 @@ export default function AuthShowcase({
                 <CheckCircle2 size={16} />
               </span>
               <div>
-                <strong>Public Skill &amp; Kaam Pages</strong>
-                <small>Share your verified profile anywhere on WhatsApp</small>
+                <strong>{tr("Public Skill & Kaam Pages")}</strong>
+                <small>{tr("Share your verified profile anywhere on WhatsApp")}</small>
               </div>
             </li>
           </ul>
@@ -163,7 +165,7 @@ export default function AuthShowcase({
             className={mode === 'login' ? 'is-active' : ''}
             onClick={() => switchMode('login')}
           >
-            Sign In
+            {tr("Sign In")}
           </button>
           <button
             type="button"
@@ -172,23 +174,23 @@ export default function AuthShowcase({
             className={mode === 'register' ? 'is-active' : ''}
             onClick={() => switchMode('register')}
           >
-            Create Account
+            {tr("Create Account")}
           </button>
         </div>
 
         <div key={mode} className="ks-auth-head ks-auth-swap-anim">
-          <h1>{mode === 'register' ? 'Create free account' : 'Sign in cleanly'}</h1>
+          <h1>{mode === 'register' ? tr("Create free account") : tr("Sign in cleanly")}</h1>
           <p>
             {mode === 'register'
-              ? 'Get your KS Member Code in under 20 seconds.'
-              : 'Access your bookings, kaam posts, slots & profile.'}
+              ? tr("Get your KS Member Code in under 20 seconds.")
+              : tr("Access your bookings, kaam posts, slots & profile.")}
           </p>
         </div>
 
         <form noValidate className="ks-auth-form" onSubmit={handleSubmit(submitAuth)}>
           {mode === 'register' && (
             <div className="ks-auth-field-pop">
-              <FormField id="as-name" label="Full name" required error={errors.name?.message}>
+              <FormField id="as-name" label={tr("Full name")} required error={errors.name?.message}>
                 <div className="ks-input-with-icon">
                   <UserRound size={16} className="ks-input-icon" aria-hidden="true" />
                   <input
@@ -197,14 +199,14 @@ export default function AuthShowcase({
                     autoComplete="name"
                     aria-invalid={Boolean(errors.name)}
                     className={errors.name ? 'is-invalid' : ''}
-                    {...register('name', FORM_RULES.requiredText('Full name', 100))}
+                    {...register('name', FORM_RULES.requiredText(tr("Full name"), 100))}
                   />
                 </div>
               </FormField>
             </div>
           )}
 
-          <FormField id="as-email" label="Email address" required error={errors.email?.message}>
+          <FormField id="as-email" label={tr("Email address")} required error={errors.email?.message}>
             <div className="ks-input-with-icon">
               <Mail size={16} className="ks-input-icon" aria-hidden="true" />
               <input
@@ -221,17 +223,17 @@ export default function AuthShowcase({
 
           <FormField
             id="as-password"
-            label="Password"
+            label={tr("Password")}
             required
             error={errors.password?.message}
-            hint={mode === 'register' ? 'Use 8–128 characters to protect your account.' : undefined}
+            hint={mode === 'register' ? tr("Use 8–128 characters to protect your account.") : undefined}
           >
             <div className="password-field ks-input-with-icon">
               <Lock size={16} className="ks-input-icon" aria-hidden="true" />
               <input
                 id="as-password"
                 type={showPassword ? 'text' : 'password'}
-                placeholder="At least 8 characters"
+                placeholder={tr("At least 8 characters")}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 aria-invalid={Boolean(errors.password)}
                 className={errors.password ? 'is-invalid' : ''}
@@ -240,7 +242,7 @@ export default function AuthShowcase({
               <button
                 type="button"
                 className="password-toggle"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? tr("Hide password") : tr("Show password")}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((v) => !v)}
               >
@@ -264,11 +266,11 @@ export default function AuthShowcase({
             <span>
               {submitting
                 ? mode === 'register'
-                  ? 'Creating account…'
-                  : 'Signing in…'
+                  ? tr("Creating account…")
+                  : tr("Signing in…")
                 : mode === 'register'
-                ? 'Create Free Account'
-                : 'Sign In to KaamSang'}
+                ? tr("Create Free Account")
+                : tr("Sign In to KaamSang")}
             </span>
             <ArrowRight size={16} aria-hidden="true" />
           </button>

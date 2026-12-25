@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { checkout } from './checkout';
 import { applicationClosed } from './deadline';
 import { apiFetch, saveSession, clearSession, friendlyError, readJsonResponse } from './auth-client';
@@ -151,6 +152,7 @@ const CATEGORIES = [
 ];
 
 export default function Home() {
+  const { tr, language } = useLanguage();
   const router = useRouter();
   const uid = useId();
   const areaDialogRef = useRef(null);
@@ -687,21 +689,21 @@ export default function Home() {
   const activeFilterChips = useMemo(() => {
     const chips = [];
     if (submitted.trim()) chips.push({ key: 'q', label: `Search: "${submitted.trim()}"` });
-    if (savedOnly) chips.push({ key: 'savedOnly', label: tab === 'people' ? 'Saved skills' : 'Saved kaam' });
+    if (savedOnly) chips.push({ key: 'savedOnly', label: tab === 'people' ? tr("Saved skills") : tr("Saved kaam") });
     if (tab === 'work') {
       if (filters.category) chips.push({ key: 'category', label: `Category: ${filters.category}` });
       if (filters.workType) chips.push({ key: 'workType', label: `Type: ${filters.workType}` });
       if (filters.minBudget) chips.push({ key: 'minBudget', label: `Min ₹${filters.minBudget}` });
       if (filters.maxBudget) chips.push({ key: 'maxBudget', label: `Max ₹${filters.maxBudget}` });
     } else {
-      if (availableNow) chips.push({ key: 'availableNow', label: 'Available now' });
+      if (availableNow) chips.push({ key: 'availableNow', label: tr("Available now") });
       if (personFilters.category) chips.push({ key: 'category', label: `Category: ${personFilters.category}` });
       if (personFilters.rateType) chips.push({ key: 'rateType', label: `Rate: Per ${personFilters.rateType}` });
       if (personFilters.minRate) chips.push({ key: 'minRate', label: `Min ₹${personFilters.minRate}` });
       if (personFilters.maxRate) chips.push({ key: 'maxRate', label: `Max ₹${personFilters.maxRate}` });
     }
     return chips;
-  }, [submitted, savedOnly, tab, filters, personFilters, availableNow]);
+  }, [submitted, savedOnly, tab, filters, personFilters, availableNow, tr]);
 
   const advancedFilterCount = useMemo(() => {
     const f = tab === 'work' ? filters : personFilters;
@@ -767,7 +769,7 @@ export default function Home() {
       setAreaOpen(true);
       return;
     }
-    pushToast('Detecting your location…', 'info');
+    pushToast(tr("Detecting your location…"), 'info');
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
@@ -1076,42 +1078,42 @@ export default function Home() {
 
   const areaLabel = area
     ? Number.isFinite(area.lat)
-      ? [area.locality, area.city].filter(Boolean).join(', ') || 'Selected map pin'
+      ? [area.locality, area.city].filter(Boolean).join(', ') || tr("Selected map pin")
       : `${area.locality}, ${area.city}`
-    : 'Choose your area';
+    : tr("Choose your area");
 
   const modalTitle =
     modal === 'auth/login'
-      ? 'Welcome back'
+      ? tr("Welcome back")
       : modal === 'auth/register'
-      ? 'Join KaamSang'
+      ? tr("Join KaamSang")
       : modal === 'listing'
-      ? 'Share your skill'
+      ? tr("Share your skill")
       : modal === 'post'
-      ? 'Post a kaam'
+      ? tr("Post a kaam")
       : modal === 'contact'
-      ? 'Request contact'
+      ? tr("Request contact")
       : ['booking', 'booking-work'].includes(modal)
-      ? 'Request a booking'
+      ? tr("Request a booking")
       : modal === 'report'
-      ? 'Report this listing'
-      : 'Apply for kaam';
+      ? tr("Report this listing")
+      : tr("Apply for kaam");
 
   const userInitial = (me?.name || me?.email || 'K').trim().charAt(0).toUpperCase();
-  const userShortName = (me?.name || '').trim().split(/\s+/)[0] || me?.user_code || 'Profile';
+  const userShortName = (me?.name || '').trim().split(/\s+/)[0] || me?.user_code || tr("Profile");
 
   return (
     <>
       <AppShell
         activeNav={tab === 'people' ? 'workers' : 'explore'}
-        title={tab === 'people' ? 'Find Workers' : 'Explore Kaam'}
+        title={tab === 'people' ? tr("Find Workers") : tr("Explore Kaam")}
         unreadCount={unreadCount}
         user={me}
         headerSearch={{
           value: query,
           onChange: (val) => setQuery(val),
-          placeholder: tab === 'people' ? 'Search skill or KS code…' : 'Search kaam or KS code…',
-          ariaLabel: tab === 'people' ? 'Search people and skills' : 'Search kaam',
+          placeholder: tab === 'people' ? tr("Search skill or KS code…") : tr("Search kaam or KS code…"),
+          ariaLabel: tab === 'people' ? tr("Search people and skills") : tr("Search kaam"),
           onSubmit: (e) => {
             e.preventDefault();
             setPage(1);
@@ -1125,13 +1127,13 @@ export default function Home() {
               type="button"
               className="location-pill"
               onClick={() => setAreaOpen(true)}
-              data-tip="Change city, map pin & search radius"
+              data-tip={tr("Change city, map pin & search radius")}
               data-tip-pos="bottom"
               aria-label={`Change search area, currently ${areaLabel}`}
             >
               <MapPin size={15} aria-hidden="true" />
               <span>{areaLabel}</span>
-              {area && <em className="location-radius-tag">{area.radiusKm || 10} km</em>}
+              {area && <em className="location-radius-tag">{area.radiusKm || 10} {tr("km")}</em>}
               <ChevronDown size={14} aria-hidden="true" />
             </button>
             {isAdmin && (
@@ -1143,7 +1145,7 @@ export default function Home() {
                 onClick={() => setModeration(true)}
               >
                 <ShieldAlert size={15} aria-hidden="true" />
-                Reports
+                {tr("Reports")}
               </button>
             )}
           </div>
@@ -1157,21 +1159,20 @@ export default function Home() {
               <div className="ks-pulse-hero-copy">
                 <span className="ks-pulse-hero-label">
                   <span aria-hidden="true" />
-                  KAAM BHI, KAAMGAR BHI · WORK &amp; TALENT
+                  {tr("KAAM BHI, KAAMGAR BHI · WORK & TALENT")}
                 </span>
                 <h1>
-                  Find trusted kaam.
+                  {tr("Find trusted kaam.")}
                   <br />
-                  <em>Connect faster.</em>
+                  <em>{tr("Connect faster.")}</em>
                 </h1>
                 <p>
-                  Ghar, shehar ya gaon — discover verified local kaam, browse skilled workers with live weekly slots, and
-                  book directly without middlemen.
+                  {tr("Ghar, shehar ya gaon — discover verified local kaam, browse skilled workers with live weekly slots, and book directly without middlemen.")}
                 </p>
                 <div className="ks-pulse-hero-btns">
                   <button type="button" className="ks-pulse-hero-action" onClick={() => requireAuth('post')}>
                     <Plus size={16} aria-hidden="true" />
-                    <span>Post a kaam</span>
+                    <span>{tr("Post a kaam")}</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </button>
                   <button
@@ -1180,7 +1181,7 @@ export default function Home() {
                     onClick={() => requireAuth('listing')}
                   >
                     <Sparkles size={15} aria-hidden="true" />
-                    <span>Add your skill</span>
+                    <span>{tr("Add your skill")}</span>
                   </button>
                 </div>
               </div>
@@ -1205,24 +1206,26 @@ export default function Home() {
                 <span className="ks-pulse-icon-wrap" aria-hidden="true">
                   <MapPin size={19} />
                 </span>
-                <span>NEIGHBOURHOOD PULSE</span>
+                <span>{tr("NEIGHBOURHOOD PULSE")}</span>
               </div>
-              <h2>{area ? areaLabel : 'Select your area'}</h2>
+              <h2>{area ? areaLabel : tr("Select your area")}</h2>
               <p>
                 {area
-                  ? `Showing verified ${tab === 'people' ? 'skilled workers' : 'kaam posts'} within ${area.radiusKm || 10} km.`
-                  : 'Set your city or map pin to unlock nearby kaam & workers.'}
+                  ? language === 'hi'
+                    ? `${area.radiusKm || 10} किमी के अंदर ${tab === 'people' ? 'उपलब्ध कामगार' : 'काम की पोस्ट'} दिख रही हैं।`
+                    : `Showing verified ${tab === 'people' ? tr("skilled workers") : tr("kaam posts")} within ${area.radiusKm || 10} km.`
+                  : tr("Set your city or map pin to unlock nearby kaam & workers.")}
               </p>
               <div className="ks-pulse-focus-rows">
                 <div>
                   <span className="ks-pulse-dot" />
-                  Active results
+                  {tr("Active results")}
                   <strong>{pagination?.total ?? sortedItems.length}</strong>
                 </div>
                 <div>
                   <span className="ks-pulse-dot accent" />
-                  View mode
-                  <strong>{tab === 'people' ? 'Find people' : 'Find kaam'}</strong>
+                  {tr("View mode")}
+                  <strong>{tab === 'people' ? tr("Find people") : tr("Find kaam")}</strong>
                 </div>
               </div>
               <button
@@ -1230,7 +1233,7 @@ export default function Home() {
                 className="ks-pulse-focus-link"
                 onClick={() => setAreaOpen(true)}
               >
-                <span>{area ? 'Adjust pin or search radius' : 'Choose your city on map'}</span>
+                <span>{area ? tr("Adjust pin or search radius") : tr("Choose your city on map")}</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </button>
             </aside>
@@ -1239,7 +1242,7 @@ export default function Home() {
         <section className="discovery" id="discover">
           <div className="searchbox">
             <div className="searchbox-top">
-              <div className="tabs" role="tablist" aria-label="Marketplace view">
+              <div className="tabs" role="tablist" aria-label={tr("Marketplace view")}>
                 <button
                   type="button"
                   role="tab"
@@ -1253,7 +1256,7 @@ export default function Home() {
                   }}
                 >
                   <BriefcaseBusiness size={17} aria-hidden="true" />
-                  Find kaam
+                  {tr("Find kaam")}
                 </button>
                 <button
                   type="button"
@@ -1268,13 +1271,13 @@ export default function Home() {
                   }}
                 >
                   <Users size={17} aria-hidden="true" />
-                  Find people
+                  {tr("Find people")}
                 </button>
               </div>
 
               {area && Number.isFinite(area.lat) && (
-                <div className="quick-radius-bar" aria-label="Search radius">
-                  <span>Radius:</span>
+                <div className="quick-radius-bar" aria-label={tr("Search radius")}>
+                  <span>{tr("Radius:")}</span>
                   {[5, 10, 25, 50, 100].map((km) => (
                     <button
                       key={km}
@@ -1283,7 +1286,7 @@ export default function Home() {
                       className={(area.radiusKm || 10) === km ? 'is-active' : ''}
                       onClick={() => changeRadiusQuick(km)}
                     >
-                      {km} km
+                      {km} {tr("km")}
                     </button>
                   ))}
                 </div>
@@ -1318,18 +1321,18 @@ export default function Home() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   tab === 'people'
-                    ? 'Search skill, name or KS code…'
-                    : 'Search kaam, name or KS code…'
+                    ? tr("Search skill, name or KS code…")
+                    : tr("Search kaam, name or KS code…")
                 }
                 maxLength={100}
-                aria-label={tab === 'people' ? 'Search people' : 'Search kaam'}
+                aria-label={tab === 'people' ? tr("Search people") : tr("Search kaam")}
               />
               {query && (
                 <button
                   type="button"
                   className="search-clear"
-                  aria-label="Clear search text"
-                  data-tip="Clear search"
+                  aria-label={tr("Clear search text")}
+                  data-tip={tr("Clear search")}
                   onClick={() => {
                     setQuery('');
                     setSubmitted('');
@@ -1340,7 +1343,7 @@ export default function Home() {
                 </button>
               )}
               <button type="submit" className="button dark">
-                Search
+                {tr("Search")}
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             </form>
@@ -1349,19 +1352,19 @@ export default function Home() {
             <div className="quick-type-strip" role="group" aria-label={tab === 'work' ? 'Quick kaam type filters' : 'Quick rate type filters'}>
               {(tab === 'work'
                 ? [
-                    { value: '', label: 'All types' },
-                    { value: 'daily', label: 'Daily' },
-                    { value: 'hourly', label: 'Hourly' },
-                    { value: 'project', label: 'Project' },
-                    { value: 'part-time', label: 'Part-time' },
-                    { value: 'full-time', label: 'Full-time' },
+                    { value: '', label: tr("All types") },
+                    { value: 'daily', label: tr("Daily") },
+                    { value: 'hourly', label: tr("Hourly") },
+                    { value: 'project', label: tr("Project") },
+                    { value: 'part-time', label: tr("Part-time") },
+                    { value: 'full-time', label: tr("Full-time") },
                   ]
                 : [
-                    { value: '', label: 'All rates' },
-                    { value: 'day', label: 'Per day' },
-                    { value: 'hour', label: 'Per hour' },
-                    { value: 'project', label: 'Per project' },
-                    { value: 'month', label: 'Per month' },
+                    { value: '', label: tr("All rates") },
+                    { value: 'day', label: tr("Per day") },
+                    { value: 'hour', label: tr("Per hour") },
+                    { value: 'project', label: tr("Per project") },
+                    { value: 'month', label: tr("Per month") },
                   ]
               ).map((opt) => {
                 const currentVal = tab === 'work' ? filters.workType : personFilters.rateType;
@@ -1398,7 +1401,7 @@ export default function Home() {
                   onClick={() => setFiltersExpanded((v) => !v)}
                 >
                   <SlidersHorizontal size={14} aria-hidden="true" />
-                  <span>More filters</span>
+                  <span>{tr("More filters")}</span>
                   {advancedFilterCount > 0 && <em className="filter-count-dot">{advancedFilterCount}</em>}
                   <ChevronDown size={14} aria-hidden="true" className={filtersExpanded ? 'rotated' : ''} />
                 </button>
@@ -1411,14 +1414,14 @@ export default function Home() {
                     onClick={() => setSavedOnly((v) => !v)}
                   >
                     <Heart size={13} fill={savedOnly ? 'currentColor' : 'none'} aria-hidden="true" />
-                    Saved ({tab === 'people' ? savedIds.size : savedKaamIds.size})
+                    {tr("Saved (")}{tab === 'people' ? savedIds.size : savedKaamIds.size})
                   </button>
                 )}
 
                 {(activeFilterChips.length > 0 || sortBy !== 'default') && (
                   <button type="button" className="reset-filters-btn" onClick={resetAllFilters}>
                     <RotateCcw size={13} aria-hidden="true" />
-                    Reset all
+                    {tr("Reset all")}
                   </button>
                 )}
               </div>
@@ -1435,9 +1438,9 @@ export default function Home() {
                       }}
                     />
                     <span className="availability-filter-switch" />
-                    <strong>Available now</strong>
+                    <strong>{tr("Available now")}</strong>
                   </label>
-                  <span>Live schedule · IST</span>
+                  <span>{tr("Live schedule · IST")}</span>
                 </div>
               )}
             </div>
@@ -1448,47 +1451,47 @@ export default function Home() {
                   <div className="filter-row">
                     <span className="filter-help">Set filters and press Search. Rate range requires a rate type.</span>
                     <label>
-                      Category
+                      {tr("Category")}
                       <input
-                        placeholder="Any category"
+                        placeholder={tr("Any category")}
                         maxLength={100}
                         value={personDraft.category}
                         onChange={(e) => setPersonDraft({ ...personDraft, category: e.target.value })}
                       />
                     </label>
                     <label>
-                      Rate type
+                      {tr("Rate type")}
                       <Select
-                        label="Rate type"
+                        label={tr("Rate type")}
                         value={personDraft.rateType}
                         onChange={(value) => setPersonDraft({ ...personDraft, rateType: value })}
                         options={[
-                          { value: '', label: 'Any type' },
+                          { value: '', label: tr("Any type") },
                           ...['hour', 'day', 'project', 'month'].map((x) => ({
                             value: x,
-                            label: x === 'project' ? 'Per project' : `Per ${x}`,
+                            label: tr(`Per ${x}`),
                           })),
                         ]}
                       />
                     </label>
                     <label>
-                      Min rate ₹
+                      {tr("Min rate ₹")}
                       <input
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="Any"
+                        placeholder={tr("Any")}
                         value={personDraft.minRate}
                         onChange={(e) => setPersonDraft({ ...personDraft, minRate: e.target.value })}
                       />
                     </label>
                     <label>
-                      Max rate ₹
+                      {tr("Max rate ₹")}
                       <input
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="Any"
+                        placeholder={tr("Any")}
                         value={personDraft.maxRate}
                         onChange={(e) => setPersonDraft({ ...personDraft, maxRate: e.target.value })}
                       />
@@ -1502,54 +1505,54 @@ export default function Home() {
                         setPage(1);
                       }}
                     >
-                      Clear
+                      {tr("Clear")}
                     </button>
                   </div>
                 ) : (
                   <div className="filter-row">
-                    <span className="filter-help">Refine kaam listings and press Search.</span>
+                    <span className="filter-help">{tr("Refine kaam listings and press Search.")}</span>
                     <label>
-                      Category
+                      {tr("Category")}
                       <input
-                        placeholder="Any category"
+                        placeholder={tr("Any category")}
                         value={draftFilters.category}
                         maxLength={100}
                         onChange={(e) => setDraftFilters({ ...draftFilters, category: e.target.value })}
                       />
                     </label>
                     <label>
-                      Kaam type
+                      {tr("Kaam type")}
                       <Select
-                        label="Kaam type"
+                        label={tr("Kaam type")}
                         value={draftFilters.workType}
                         onChange={(value) => setDraftFilters({ ...draftFilters, workType: value })}
                         options={[
-                          { value: '', label: 'Any type' },
+                          { value: '', label: tr("Any type") },
                           ...['hourly', 'daily', 'project', 'part-time', 'full-time'].map((x) => ({
                             value: x,
-                            label: x[0].toUpperCase() + x.slice(1),
+                            label: tr(x[0].toUpperCase() + x.slice(1)),
                           })),
                         ]}
                       />
                     </label>
                     <label>
-                      Min budget ₹
+                      {tr("Min budget ₹")}
                       <input
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="Any"
+                        placeholder={tr("Any")}
                         value={draftFilters.minBudget}
                         onChange={(e) => setDraftFilters({ ...draftFilters, minBudget: e.target.value })}
                       />
                     </label>
                     <label>
-                      Max budget ₹
+                      {tr("Max budget ₹")}
                       <input
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder="Any"
+                        placeholder={tr("Any")}
                         value={draftFilters.maxBudget}
                         onChange={(e) => setDraftFilters({ ...draftFilters, maxBudget: e.target.value })}
                       />
@@ -1563,7 +1566,7 @@ export default function Home() {
                         setPage(1);
                       }}
                     >
-                      Clear
+                      {tr("Clear")}
                     </button>
                   </div>
                 )}
@@ -1572,7 +1575,7 @@ export default function Home() {
           </div>
 
           <div className="categories" role="region" aria-label="Quick category explore" tabIndex={0}>
-            <span className="categories-label">EXPLORE</span>
+            <span className="categories-label">{tr("EXPLORE")}</span>
             <button
               type="button"
               className={!submitted.trim() ? 'is-active' : ''}
@@ -1582,7 +1585,7 @@ export default function Home() {
                 setSubmitted('');
               }}
             >
-              <span>All</span>
+              <span>{tr("All")}</span>
             </button>
             {CATEGORIES.map(({ name, Icon }) => {
               const activeCat = submitted.toLowerCase() === name.toLowerCase();
@@ -1598,7 +1601,7 @@ export default function Home() {
                   }}
                 >
                   <Icon size={15} aria-hidden="true" />
-                  <span>{name}</span>
+                  <span>{tr(name)}</span>
                 </button>
               );
             })}
@@ -1614,23 +1617,23 @@ export default function Home() {
                   <Compass size={22} />
                 </div>
                 <div>
-                  <h2>Choose your area to discover nearby work</h2>
-                  <p>Use GPS, pick a city below, or open the interactive map to adjust your radius.</p>
+                  <h2>{tr("Choose your area to discover nearby work")}</h2>
+                  <p>{tr("Use GPS, pick a city below, or open the interactive map to adjust your radius.")}</p>
                 </div>
               </div>
 
               <div className="area-onboarding-actions">
                 <button type="button" className="button dark small" onClick={quickLocate}>
                   <LocateFixed size={15} aria-hidden="true" />
-                  Use my current location
+                  {tr("Use my current location")}
                 </button>
                 <button type="button" className="button outline small" onClick={() => setAreaOpen(true)}>
                   <MapPin size={15} aria-hidden="true" />
-                  Open interactive map
+                  {tr("Open interactive map")}
                 </button>
               </div>
 
-              <div className="area-onboarding-cities" role="group" aria-label="Popular cities">
+              <div className="area-onboarding-cities" role="group" aria-label={tr("Popular cities")}>
                 {QUICK_CITIES.slice(0, 7).map((c) => (
                   <button
                     key={c.city}
@@ -1649,9 +1652,9 @@ export default function Home() {
 
           <div className="section-top">
             <div>
-              <div className="eyebrow muted">EXPLORE KAAMSANG</div>
+              <div className="eyebrow muted">{tr("EXPLORE KAAMSANG")}</div>
               <h2>
-                {tab === 'people' ? 'People ready to help' : 'Kaam near you'}
+                {tab === 'people' ? tr("People ready to help") : tr("Kaam near you")}
                 <span className="dot">.</span>
               </h2>
             </div>
@@ -1659,7 +1662,11 @@ export default function Home() {
             <div className="results-controls">
               <span className="result-label">
                 {loading
-                  ? 'SEARCHING'
+                  ? tr("SEARCHING")
+                  : language === 'hi'
+                  ? pagination && hasMore && !savedOnly
+                    ? `${pagination.total} में से ${sortedItems.length} नतीजे`
+                    : `${!savedOnly && pagination ? pagination.total : sortedItems.length} नतीजे`
                   : pagination
                   ? hasMore && !savedOnly
                     ? `${sortedItems.length} OF ${pagination.total} RESULTS`
@@ -1669,14 +1676,14 @@ export default function Home() {
 
               <div className="sort-control">
                 <Select
-                  label="Sort results"
+                  label={tr("Sort results")}
                   value={sortBy}
                   onChange={setSortBy}
                   options={[
-                    { value: 'default', label: 'Sort: Default' },
-                    { value: 'newest', label: 'Newest first' },
-                    { value: 'price_asc', label: 'Price: Low to High' },
-                    { value: 'price_desc', label: 'Price: High to Low' },
+                    { value: 'default', label: tr("Sort: Default") },
+                    { value: 'newest', label: tr("Newest first") },
+                    { value: 'price_asc', label: tr("Price: Low to High") },
+                    { value: 'price_desc', label: tr("Price: High to Low") },
                   ]}
                 />
               </div>
@@ -1684,7 +1691,7 @@ export default function Home() {
           </div>
 
           {activeFilterChips.length > 0 && (
-            <div className="active-chips" role="region" aria-label="Active filters">
+            <div className="active-chips" role="region" aria-label={tr("Active filters")}>
               {activeFilterChips.map((chip) => (
                 <button key={chip.key} type="button" className="filter-chip" onClick={() => clearChip(chip.key)}>
                   <span>{chip.label}</span>
@@ -1694,7 +1701,7 @@ export default function Home() {
               {activeFilterChips.length > 1 && (
                 <button type="button" className="filter-chip reset" onClick={resetAllFilters}>
                   <RotateCcw size={12} aria-hidden="true" />
-                  <span>Reset all</span>
+                  <span>{tr("Reset all")}</span>
                 </button>
               )}
             </div>
@@ -1702,11 +1709,11 @@ export default function Home() {
 
           {!area ? null : error ? (
             <div className="empty">
-              <strong>Could not reach the KaamSang API</strong>
+              <strong>{tr("Could not reach the KaamSang API")}</strong>
               <span>Start the API server or check your connection, then try again.</span>
             </div>
           ) : loading ? (
-            <div className="cards cards-list" aria-busy="true" aria-label="Loading results">
+            <div className="cards cards-list" aria-busy="true" aria-label={tr("Loading results")}>
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div className="card skeleton-card" key={n}>
                   <div className="skeleton-row">
@@ -1729,29 +1736,29 @@ export default function Home() {
           ) : sortedItems.length === 0 ? (
             <div className="empty">
               <Sparkles size={24} aria-hidden="true" />
-              <strong>{savedOnly ? 'No saved items in current results.' : 'No matches found in this area.'}</strong>
+              <strong>{savedOnly ? tr("No saved items in current results.") : tr("No matches found in this area.")}</strong>
               <span>
                 {savedOnly
                   ? 'Turn off the Saved filter or save more items as you browse.'
-                  : `No ${tab === 'people' ? 'skill listings' : 'kaam posts'} matched within ${area.radiusKm || 10} km. `}
+                  : language === 'hi' ? `${area.radiusKm || 10} किमी के अंदर कोई नतीजा नहीं मिला। ` : `No ${tab === 'people' ? tr("skill listings") : tr("kaam posts")} matched within ${area.radiusKm || 10} km. `}
                 {!savedOnly &&
                   (tab === 'people' && availableNow
-                    ? 'Try turning off "Available now" or widening your radius.'
-                    : 'Try expanding the radius to 25–50 km or post your own kaam.')}
+                    ? tr("Try turning off \"Available now\" or widening your radius.")
+                    : tr("Try expanding the radius to 25–50 km or post your own kaam."))}
               </span>
               <div className="empty-actions">
                 {savedOnly && (
                   <button type="button" className="button outline small" onClick={() => setSavedOnly(false)}>
-                    Show all results
+                    {tr("Show all results")}
                   </button>
                 )}
                 {!savedOnly && (area.radiusKm || 10) < 50 && (
                   <button type="button" className="button outline small" onClick={() => changeRadiusQuick(50)}>
-                    Expand to 50 km
+                    {tr("Expand to 50 km")}
                   </button>
                 )}
                 <button type="button" className="button dark small" onClick={() => requireAuth(tab === 'people' ? 'listing' : 'post')}>
-                  {tab === 'people' ? 'Add your skill' : 'Post a kaam'}
+                  {tab === 'people' ? tr("Add your skill") : tr("Post a kaam")}
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
               </div>
@@ -1845,24 +1852,24 @@ export default function Home() {
                               ) : (
                                 <Sparkles size={11} aria-hidden="true" />
                               )}
-                              {tab === 'work' ? 'Hiring Kaam' : 'Skilled Pro'}
+                              {tab === 'work' ? tr("Hiring Kaam") : tr("Skilled Pro")}
                             </span>
                             <span className={`worker-status ${item.availability_status || 'schedule_not_set'}`}>
                               <i aria-hidden="true" />
                               {item.availability_status === 'available_now'
-                                ? 'Available now'
+                                ? tr("Available now")
                                 : item.availability_status === 'unavailable'
-                                ? 'Unavailable'
+                                ? tr("Unavailable")
                                 : item.availability_status === 'outside_schedule'
-                                ? 'Outside hours'
-                                : 'Schedule open'}
+                                ? tr("Outside hours")
+                                : tr("Schedule open")}
                             </span>
                           </div>
                         </div>
                       </div>
                       <div className="card-tags">
                         {postedAgo && <span className="time-tag">{postedAgo}</span>}
-                        {item.is_demo && <span className="demo-tag">Sample</span>}
+                        {item.is_demo && <span className="demo-tag">{tr("Sample")}</span>}
                         <span className="tag">{item.category}</span>
                       </div>
                     </div>
@@ -1885,22 +1892,22 @@ export default function Home() {
                         <span>
                           <MapPin size={13} aria-hidden="true" />
                           {locLabel}
-                          {item.apply_by && <span> · Apply by {item.apply_by} IST</span>}
+                          {item.apply_by && <span> {tr("· Apply by")} {item.apply_by} IST</span>}
                         </span>
                         <span>
                           <Clock size={13} aria-hidden="true" />
-                          {item.rate_type || item.work_type}
+                          {tr(item.rate_type || item.work_type)}
                         </span>
                         {tab === 'people' && Number.isFinite(item.provider_experience_years) && (
                           <span className="is-accent-chip">
                             <Award size={13} aria-hidden="true" />
-                            {item.provider_experience_years} yrs exp
+                            {item.provider_experience_years} {tr("yrs exp")}
                           </span>
                         )}
                         {tab === 'work' && Number(item.headcount) > 1 && (
                           <span className="is-accent-chip">
                             <Users size={13} aria-hidden="true" />
-                            {item.headcount} needed
+                            {item.headcount} {tr("needed")}
                           </span>
                         )}
                       </div>
@@ -1909,10 +1916,10 @@ export default function Home() {
                     <div className="card-side-col">
                       <div className="card-bottom">
                         <div className="card-price-stack">
-                          <small>{tab === 'work' ? 'KAAM BUDGET' : 'STARTING RATE'}</small>
+                          <small>{tab === 'work' ? tr("KAAM BUDGET") : tr("STARTING RATE")}</small>
                           <div className="card-price-val">
                             <strong>₹{formattedAmount}</strong>
-                            <span>/ {item.rate_type || item.work_type}</span>
+                            <span>/ {tr(item.rate_type || item.work_type)}</span>
                           </div>
                         </div>
                         {!isUnavailable && item.contact_phone && /^\+[1-9]\d{7,14}$/.test(item.contact_phone) ? (
@@ -1922,7 +1929,7 @@ export default function Home() {
                             href={`tel:${item.contact_phone}`}
                           >
                             <Phone size={13} aria-hidden="true" />
-                            Call
+                            {tr("Call")}
                           </a>
                         ) : profileHref ? (
                           <Link
@@ -1931,7 +1938,7 @@ export default function Home() {
                             className="card-profile-pill"
                             data-tip="View public profile & weekly slots"
                           >
-                            Profile
+                            {tr("Profile")}
                             <ArrowUpRight size={13} aria-hidden="true" />
                           </Link>
                         ) : null}
@@ -1954,7 +1961,7 @@ export default function Home() {
                                 requireAuth('booking', item);
                               }}
                             >
-                              {isUnavailable ? 'Unavailable' : 'Request booking'}
+                              {isUnavailable ? tr("Unavailable") : tr("Request booking")}
                               {!isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                             </button>
                             <button
@@ -1962,12 +1969,12 @@ export default function Home() {
                               data-tip="View full description & reviews"
                               onClick={() => openDetails(item)}
                             >
-                              Details
+                              {tr("Details")}
                             </button>
                             <button
                               type="button"
                               className={`icon-action ${isSaved ? 'is-saved' : ''}`}
-                              aria-label={isSaved ? 'Remove from saved skills' : 'Save skill'}
+                              aria-label={isSaved ? 'Remove from saved skills' : tr("Save skill")}
                               data-tip={isSaved ? 'Remove from saved skills' : 'Save skill for later'}
                               data-tip-pos="left"
                               aria-pressed={isSaved}
@@ -1992,7 +1999,7 @@ export default function Home() {
                                 requireAuth('apply', item);
                               }}
                             >
-                              {applicationClosed(item) ? 'Applications closed' : isUnavailable ? 'Unavailable' : 'Apply now'}
+                              {applicationClosed(item) ? tr("Applications closed") : isUnavailable ? tr("Unavailable") : tr("Apply now")}
                               {!applicationClosed(item) && !isUnavailable && <ArrowRight size={14} aria-hidden="true" />}
                             </button>
                             <button
@@ -2000,12 +2007,12 @@ export default function Home() {
                               data-tip="View full kaam details & reviews"
                               onClick={() => openDetails(item)}
                             >
-                              Details
+                              {tr("Details")}
                             </button>
                             <button
                               type="button"
                               className={`icon-action ${isSaved ? 'is-saved' : ''}`}
-                              aria-label={isSaved ? 'Remove from saved kaam' : 'Save kaam'}
+                              aria-label={isSaved ? 'Remove from saved kaam' : tr("Save kaam")}
                               data-tip={isSaved ? 'Remove from saved kaam' : 'Save kaam for later'}
                               data-tip-pos="left"
                               aria-pressed={isSaved}
@@ -2017,12 +2024,12 @@ export default function Home() {
                         )}
 
                         <CardMenu
-                          label="More actions"
+                          label={tr("More actions")}
                           items={[
                             ...(itemHref
                               ? [
                                   {
-                                    label: tab === 'people' ? 'Open skill page' : 'Open kaam page',
+                                    label: tab === 'people' ? tr("Open skill page") : tr("Open kaam page"),
                                     Icon: ArrowUpRight,
                                     onClick: () => router.push(itemHref),
                                   },
@@ -2031,14 +2038,14 @@ export default function Home() {
                             ...(profileHref
                               ? [
                                   {
-                                    label: 'View public profile',
+                                    label: tr("View public profile"),
                                     Icon: UserRound,
                                     onClick: () => router.push(profileHref),
                                   },
                                 ]
                               : []),
                             {
-                              label: 'Share',
+                              label: tr("Share"),
                               Icon: Share2,
                               onClick: () => shareItem(item),
                             },
@@ -2054,10 +2061,10 @@ export default function Home() {
                             ...(tab === 'people'
                               ? [
                                   {
-                                    label: 'Request contact',
+                                    label: tr("Request contact"),
                                     Icon: MessageSquare,
                                     disabled: isUnavailable,
-                                    disabledReason: 'Unavailable right now',
+                                    disabledReason: tr("Unavailable right now"),
                                     onClick: () => {
                                       setSelected(item);
                                       requireAuth('contact', item);
@@ -2068,7 +2075,7 @@ export default function Home() {
                             ...(tab === 'work' && item.work_type !== 'full-time'
                               ? [
                                   {
-                                    label: 'Request booking',
+                                    label: tr("Request booking"),
                                     Icon: CalendarPlus,
                                     disabled: isUnavailable,
                                     disabledReason: 'Customer is currently unavailable',
@@ -2080,7 +2087,7 @@ export default function Home() {
                                 ]
                               : []),
                             {
-                              label: 'Report',
+                              label: tr("Report"),
                               Icon: Flag,
                               tone: 'danger',
                               onClick: () => {
@@ -2089,7 +2096,7 @@ export default function Home() {
                               },
                             },
                             {
-                              label: 'Block account',
+                              label: tr("Block account"),
                               Icon: Ban,
                               tone: 'danger',
                               onClick: () => blockUser(item),
@@ -2109,19 +2116,19 @@ export default function Home() {
           {!loading && !error && loadingMore && (
             <div className="feed-loading-more" role="status" aria-live="polite">
               <span className="feed-spinner" aria-hidden="true" />
-              <span>Loading more near you…</span>
+              <span>{tr("Loading more near you…")}</span>
             </div>
           )}
 
           {!loading && !error && !hasMore && sortedItems.length > 0 && pagination && pagination.total > 24 && (
             <div className="feed-end">
-              <span>Showing all {pagination.total} results in this area</span>
+              <span>{tr("Showing all")} {pagination.total} {tr("results in this area")}</span>
               <button
                 type="button"
                 className="text-link-btn"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               >
-                <ArrowUp size={14} aria-hidden="true" /> Back to top
+                <ArrowUp size={14} aria-hidden="true" /> {tr("Back to top")}
               </button>
             </div>
           )}
@@ -2129,34 +2136,34 @@ export default function Home() {
 
         <section className="how" id="how">
           <div>
-            <div className="eyebrow">A LITTLE MORE HUMAN</div>
+            <div className="eyebrow">{tr("A LITTLE MORE HUMAN")}</div>
             <h2>
-              Work works better
+              {tr("Work works better")}
               <br />
-              <em>together.</em>
+              <em>{tr("together.")}</em>
             </h2>
-            <p>Big project or small daily task, KaamSang helps workers and local hirers connect directly without friction.</p>
+            <p>{tr("Big project or small daily task, KaamSang helps workers and local hirers connect directly without friction.")}</p>
           </div>
           <div className="steps">
             <div>
               <span>01</span>
               <p>
-                <b>Choose your neighbourhood</b>
-                <small>Pick your pin and search radius in one tap.</small>
+                <b>{tr("Choose your neighbourhood")}</b>
+                <small>{tr("Pick your pin and search radius in one tap.")}</small>
               </p>
             </div>
             <div>
               <span>02</span>
               <p>
-                <b>Discover skills &amp; kaam</b>
-                <small>Filter by category, schedule availability, and transparent rates.</small>
+                <b>{tr("Discover skills & kaam")}</b>
+                <small>{tr("Filter by category, schedule availability, and transparent rates.")}</small>
               </p>
             </div>
             <div>
               <span>03</span>
               <p>
-                <b>Book, negotiate &amp; track</b>
-                <small>Confirm terms, chat in-app, and leave verified reviews.</small>
+                <b>{tr("Book, negotiate & track")}</b>
+                <small>{tr("Confirm terms, chat in-app, and leave verified reviews.")}</small>
               </p>
             </div>
           </div>
@@ -2170,7 +2177,7 @@ export default function Home() {
           type="button"
           className="back-to-top"
           aria-label="Scroll back to top"
-          data-tip="Back to top"
+          data-tip={tr("Back to top")}
           data-tip-pos="left"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         >
@@ -2185,7 +2192,7 @@ export default function Home() {
           <button
             type="button"
             aria-label="Dismiss message"
-            data-tip="Dismiss"
+            data-tip={tr("Dismiss")}
             data-tip-pos="left"
             onClick={() => setToast(null)}
           >
@@ -2274,14 +2281,14 @@ export default function Home() {
               </div>
               <div className="detail-price">
                 <strong>₹{Number(detailItem.rate ?? detailItem.budget ?? 0).toLocaleString('en-IN')}</strong>
-                <small>/ {detailItem.rate_type || detailItem.work_type}</small>
+                <small>/ {tr(detailItem.rate_type || detailItem.work_type)}</small>
               </div>
             </div>
 
             <div className="detail-meta-strip">
               <span className="detail-meta-chip">
                 <Clock size={13} aria-hidden="true" />
-                {detailItem.rate_type || detailItem.work_type}
+                {tr(detailItem.rate_type || detailItem.work_type)}
               </span>
               {Number(detailItem.headcount) > 1 && (
                 <span className="detail-meta-chip">
@@ -2290,11 +2297,11 @@ export default function Home() {
                 </span>
               )}
               {detailItem.created_at && (
-                <span className="detail-meta-chip">Posted {formatRelativeTime(detailItem.created_at)}</span>
+                <span className="detail-meta-chip">{tr("Posted")} {formatRelativeTime(detailItem.created_at)}</span>
               )}
               <button type="button" className="detail-share-chip" onClick={() => shareItem(detailItem)}>
                 <Share2 size={13} aria-hidden="true" />
-                Share
+                {tr("Share")}
               </button>
               {detailItem.id && (
                 <Link
@@ -2302,7 +2309,7 @@ export default function Home() {
                   className="detail-share-chip"
                 >
                   <ArrowUpRight size={13} aria-hidden="true" />
-                  Full Page
+                  {tr("Full Page")}
                 </Link>
               )}
               {!detailItem.is_demo && (detailItem.provider_code || detailItem.hirer_code || detailItem.user_id) && (
@@ -2311,7 +2318,7 @@ export default function Home() {
                   className="detail-share-chip"
                 >
                   <UserRound size={13} aria-hidden="true" />
-                  Public Profile
+                  {tr("Public Profile")}
                 </Link>
               )}
             </div>
@@ -2325,7 +2332,7 @@ export default function Home() {
               detailItem.provider_experiences?.length > 0) && (
               <div className="detail-areas">
                 <strong>
-                  Work experience
+                  {tr("Work experience")}
                   {Number.isFinite(detailItem.provider_experience_years)
                     ? ` · ${detailItem.provider_experience_years} years`
                     : ''}
@@ -2375,7 +2382,7 @@ export default function Home() {
                       requireAuth('booking', detailItem);
                     }}
                   >
-                    {isItemUnavailable(detailItem) ? 'Unavailable' : 'Request booking'}
+                    {isItemUnavailable(detailItem) ? tr("Unavailable") : tr("Request booking")}
                     {!isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   <button
@@ -2389,7 +2396,7 @@ export default function Home() {
                     }}
                   >
                     <MessageSquare size={15} aria-hidden="true" />
-                    Request contact
+                    {tr("Request contact")}
                   </button>
                 </>
               ) : (
@@ -2404,7 +2411,7 @@ export default function Home() {
                       requireAuth('apply', detailItem);
                     }}
                   >
-                    {applicationClosed(detailItem) ? 'Applications closed' : isItemUnavailable(detailItem) ? 'Unavailable' : 'Apply now'}
+                    {applicationClosed(detailItem) ? tr("Applications closed") : isItemUnavailable(detailItem) ? tr("Unavailable") : tr("Apply now")}
                     {!applicationClosed(detailItem) && !isItemUnavailable(detailItem) && <ArrowRight size={15} aria-hidden="true" />}
                   </button>
                   {detailItem.work_type !== 'full-time' && (
@@ -2418,7 +2425,7 @@ export default function Home() {
                         requireAuth('booking-work', detailItem);
                       }}
                     >
-                      Request booking
+                      {tr("Request booking")}
                     </button>
                   )}
                 </>
@@ -2439,7 +2446,7 @@ export default function Home() {
                 Reviews for {detailItem.provider_name || detailItem.hirer_name}
               </h2>
               {detailReviews.loading ? (
-                <p className="activity-empty">Loading reviews…</p>
+                <p className="activity-empty">{tr("Loading reviews…")}</p>
               ) : detailReviews.items.length === 0 ? (
                 <p className="activity-empty">No completed-booking reviews yet.</p>
               ) : (
@@ -2451,7 +2458,7 @@ export default function Home() {
                       setSelected({id:rev.id,reportType:'review'});
                       setDetailItem(null);
                       requireAuth('report');
-                    }}>Report review</button>
+                    }}>{tr("Report review")}</button>
                   </div>
                 ))
               )}
@@ -2473,8 +2480,8 @@ export default function Home() {
           setPendingRoute('');
           setFormError('');
         }}
-        eyebrow={bookingReceipt ? 'PAYMENT CONFIRMED' : 'LET’S GET STARTED'}
-        title={bookingReceipt ? 'Booking & payment confirmed' : modalTitle}
+        eyebrow={bookingReceipt ? tr("PAYMENT CONFIRMED") : 'LET’S GET STARTED'}
+        title={bookingReceipt ? tr("Booking & payment confirmed") : modalTitle}
         className={
           modal.startsWith('auth/')
             ? 'auth-dialog'
@@ -2493,16 +2500,16 @@ export default function Home() {
             </div>
             <h3>{bookingReceipt.title}</h3>
             <p className="booking-receipt-sub">
-              {bookingReceipt.location ? `${bookingReceipt.location} · ` : ''}Receipt{' '}
-              <strong>{bookingReceipt.receiptNo || 'Confirmed'}</strong>
+              {bookingReceipt.location ? `${bookingReceipt.location} · ` : ''}{tr("Receipt")}{' '}
+              <strong>{bookingReceipt.receiptNo || tr("Confirmed")}</strong>
             </p>
             <div className="payment-summary-strip">
               <div>
-                <span>Paid Now</span>
+                <span>{tr("Paid Now")}</span>
                 <strong>₹{Number(bookingReceipt.paidNow || 0).toLocaleString('en-IN')}</strong>
               </div>
               <div>
-                <span>Balance Due After Work</span>
+                <span>{tr("Balance Due After Work")}</span>
                 <span>
                   {bookingReceipt.balanceLater > 0
                     ? `₹${Number(bookingReceipt.balanceLater).toLocaleString('en-IN')}`
@@ -2519,7 +2526,7 @@ export default function Home() {
                   setBookingReceipt(null);
                 }}
               >
-                <Activity size={15} aria-hidden="true" /> Track in Activity
+                <Activity size={15} aria-hidden="true" /> {tr("Track in Activity")}
               </Link>
               <button
                 type="button"
@@ -2529,7 +2536,7 @@ export default function Home() {
                   setBookingReceipt(null);
                 }}
               >
-                Done
+                {tr("Done")}
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
             </div>

@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
 import Select from './select';
@@ -11,6 +12,7 @@ const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 const blank = { name: '', businessType: '', city: '', description: '' };
 
 export default function Business({ token }) {
+  const { tr } = useLanguage();
   const [items, setItems] = useState([]);
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState('');
@@ -175,25 +177,25 @@ export default function Business({ token }) {
   return (
     <DashboardShell
       section="business"
-      title="Business"
-      description="Create organization profiles, invite hiring managers, and publish team kaam."
+      title={tr("Business")}
+      description={tr("Create organization profiles, invite hiring managers, and publish team kaam.")}
       stats={
         !loading
           ? [
               { label: 'Organizations', value: items.length, note: 'Teams you belong to' },
               {
-                label: 'Owned by you',
+                label: tr("Owned by you"),
                 value: items.filter((x) => x.role === 'owner').length,
                 note: 'Full admin access',
               },
-              { label: 'Invitations', value: invitations.length, note: 'Awaiting your reply' },
+              { label: tr("Invitations"), value: invitations.length, note: 'Awaiting your reply' },
             ]
           : null
       }
       chart={
         !loading
           ? {
-              title: 'Your roles',
+              title: tr("Your roles"),
               items: ['owner', 'manager', 'viewer'].map((role) => ({
                 label: role[0].toUpperCase() + role.slice(1),
                 value: items.filter((x) => x.role === role).length,
@@ -215,7 +217,7 @@ export default function Business({ token }) {
             setOrgModalOpen(true);
           }}
         >
-          <Plus size={15} aria-hidden="true" /> New organization
+          <Plus size={15} aria-hidden="true" /> {tr("New organization")}
         </button>
       </div>
 
@@ -228,7 +230,7 @@ export default function Business({ token }) {
       {invitations.length > 0 && (
         <section className="activity-section">
           <h3>
-            <Mail size={16} aria-hidden="true" /> Pending invitations
+            <Mail size={16} aria-hidden="true" /> {tr("Pending invitations")}
           </h3>
           {invitations.map((x) => (
             <div className="activity-row" key={x.id}>
@@ -240,10 +242,10 @@ export default function Business({ token }) {
               </div>
               <div className="row-actions">
                 <button type="button" className="btn-primary-sm" onClick={() => respond(x.id, 'accepted')}>
-                  Accept
+                  {tr("Accept")}
                 </button>
                 <button type="button" onClick={() => respond(x.id, 'declined')}>
-                  Decline
+                  {tr("Decline")}
                 </button>
               </div>
             </div>
@@ -253,10 +255,10 @@ export default function Business({ token }) {
 
       <section className="activity-section">
         <h3>
-          <Building2 size={16} aria-hidden="true" /> Your organizations
+          <Building2 size={16} aria-hidden="true" /> {tr("Your organizations")}
         </h3>
         {loading ? (
-          <p className="activity-empty">Loading…</p>
+          <p className="activity-empty">{tr("Loading…")}</p>
         ) : items.length === 0 ? (
           <p className="activity-empty">No organizations added yet.</p>
         ) : (
@@ -275,7 +277,7 @@ export default function Business({ token }) {
               {x.role === 'owner' && (
                 <div className="row-actions">
                   <button type="button" onClick={() => startEdit(x)}>
-                    <Edit3 size={13} aria-hidden="true" /> Edit
+                    <Edit3 size={13} aria-hidden="true" /> {tr("Edit")}
                   </button>
                   <button type="button" className="btn-primary-sm" onClick={() => loadMembers(x.id)}>
                     <Users size={13} aria-hidden="true" /> Members
@@ -392,10 +394,10 @@ export default function Business({ token }) {
         <form onSubmit={submit}>
           {field('name', 'Organization name')}
           {field('businessType', 'Business type')}
-          {field('city', 'City')}
-          {field('description', 'Description', false)}
+          {field('city', tr("City"))}
+          {field('description', tr("Description"), false)}
           <button className="button dark" disabled={busy} type="submit">
-            {busy ? 'Saving…' : 'Save organization'}
+            {busy ? tr("Saving…") : 'Save organization'}
           </button>
         </form>
       </ModalDialog>

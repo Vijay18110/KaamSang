@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import ProviderSettings from './provider-settings';
 import Link from 'next/link';
 import { apiFetch, friendlyError } from './auth-client';
@@ -80,6 +81,7 @@ function compressImage(file, width, height) {
 }
 
 export default function Profile({ token }) {
+  const { tr } = useLanguage();
   const [profile, setProfile] = useState(null);
   const [saved, setSaved] = useState([]);
   const [blocked, setBlocked] = useState([]);
@@ -375,15 +377,15 @@ export default function Profile({ token }) {
     if (!profile) return { pct: 0, items: [] };
     const hasAddress = Boolean(profile.address && profile.city && profile.state && profile.pincode && profile.country);
     const items = [
-      { label: 'Profile photo', done: Boolean(profile.avatar_url) },
-      { label: 'Mobile number', done: Boolean(profile.phone) },
-      { label: 'Communication address', done: hasAddress },
-      { label: 'Work experience', done: (profile.experiences?.length || 0) > 0 || Number.isFinite(profile.experience_years) },
-      { label: 'Weekly availability', done: slots.length > 0 },
+      { label: tr("Profile photo"), done: Boolean(profile.avatar_url) },
+      { label: tr("Mobile number"), done: Boolean(profile.phone) },
+      { label: tr("Communication address"), done: hasAddress },
+      { label: tr("Work experience"), done: (profile.experiences?.length || 0) > 0 || Number.isFinite(profile.experience_years) },
+      { label: tr("Weekly availability"), done: slots.length > 0 },
     ];
     const doneCount = items.filter((x) => x.done).length;
     return { pct: Math.round((doneCount / items.length) * 100), items };
-  }, [profile, slots]);
+  }, [profile, slots, tr]);
 
   const initials = (profile?.name || 'U')
     .split(/\s+/)
@@ -398,8 +400,8 @@ export default function Profile({ token }) {
   return (
     <DashboardShell
       section="profile"
-      title="Your profile"
-      description="Manage your identity code, photo & cover, saved address, and work experience."
+      title={tr("Your profile")}
+      description={tr("Manage your identity code, photo & cover, saved address, and work experience.")}
     >
       {notice && (
         <p className={`notice ${noticeError ? 'error' : ''}`} role="status">
@@ -408,12 +410,12 @@ export default function Profile({ token }) {
       )}
 
       {!profile ? (
-        <p className="activity-empty">Loading your profile…</p>
+        <p className="activity-empty">{tr("Loading your profile…")}</p>
       ) : (
         <>
           <section className="profile-banner-card">
             <div className="profile-cover" style={getCoverStyle(pendingCover || profile.cover_url)}>
-              <span className="profile-cover-kicker">YOUR KAAMSANG PROFILE</span>
+              <span className="profile-cover-kicker">{tr("YOUR KAAMSANG PROFILE")}</span>
               <button
                 type="button"
                 className="cover-customize-btn"
@@ -447,7 +449,7 @@ export default function Profile({ token }) {
                     className="avatar-upload-btn"
                     disabled={uploadingPhoto}
                     aria-label={profile.avatar_url ? 'Change profile photo' : 'Upload profile photo'}
-                    data-tip={profile.avatar_url ? 'Change photo' : 'Choose photo'}
+                    data-tip={profile.avatar_url ? tr("Change photo") : tr("Choose photo")}
                     onClick={() => avatarInputRef.current?.click()}
                   >
                     <Camera size={14} aria-hidden="true" />
@@ -457,7 +459,7 @@ export default function Profile({ token }) {
                 <div className="profile-banner-meta">
                   <div className="profile-name-row">
                     <h2>{profile.name}</h2>
-                    <BadgeCheck size={19} className="verified-tick" aria-label="Verified member" />
+                    <BadgeCheck size={19} className="verified-tick" aria-label={tr("Verified member")} />
                     {profile.user_code && (
                       <button
                         type="button"
@@ -474,7 +476,7 @@ export default function Profile({ token }) {
                       className="member-code-chip"
                       data-tip="Open your shareable public profile & slots page"
                     >
-                      <span>View Public Profile</span>
+                      <span>{tr("View Public Profile")}</span>
                       <ArrowUpRight size={12} aria-hidden="true" />
                     </Link>
                   </div>
@@ -497,12 +499,12 @@ export default function Profile({ token }) {
 
               <div className="profile-subnav" role="tablist" aria-label="Profile sections">
                 {[
-                  ['overview', 'Overview', UserRound],
-                  ['media', 'Photo & cover', ImageIcon],
-                  ['details', 'Personal details', Award],
-                  ['address', 'Address', MapPin],
-                  ['experience', 'Experience', BriefcaseBusiness],
-                  ['schedule', 'Schedule', Clock],
+                  ['overview', tr("Overview"), UserRound],
+                  ['media', tr("Photo & cover"), ImageIcon],
+                  ['details', tr("Personal details"), Award],
+                  ['address', tr("Address"), MapPin],
+                  ['experience', tr("Experience"), BriefcaseBusiness],
+                  ['schedule', tr("Schedule"), Clock],
                   ['saved', `Saved (${saved.length})`, Heart],
                   ['blocked', `Blocked (${blocked.length})`, ShieldBan],
                 ].map(([key, label, Icon]) => (
@@ -527,7 +529,7 @@ export default function Profile({ token }) {
               <aside className="profile-overview-left">
                 <section className="profile-info-card">
                   <div className="profile-card-head">
-                    <h3>Profile strength</h3>
+                    <h3>{tr("Profile strength")}</h3>
                     <strong className="strength-pct">{strengthChecks.pct}%</strong>
                   </div>
                   <div className="strength-bar-track" aria-hidden="true">
@@ -549,9 +551,9 @@ export default function Profile({ token }) {
 
                 <section className="profile-info-card">
                   <div className="profile-card-head">
-                    <h3>Contact details</h3>
+                    <h3>{tr("Contact details")}</h3>
                     <button type="button" className="card-edit-link" onClick={() => setActiveTab('details')}>
-                      Edit <ArrowUpRight size={14} aria-hidden="true" />
+                      {tr("Edit")} <ArrowUpRight size={14} aria-hidden="true" />
                     </button>
                   </div>
                   <div className="contact-summary-list">
@@ -561,7 +563,7 @@ export default function Profile({ token }) {
                     </div>
                     <div>
                       <Phone size={15} aria-hidden="true" />
-                      <span>{profile.phone || 'Add mobile number'}</span>
+                      <span>{profile.phone || tr("Add mobile number")}</span>
                     </div>
                     <div className="code-reuse-box">
                       <small>IDENTITY CODE (AUTO-FILLS BOOKINGS &amp; POSTS)</small>
@@ -569,7 +571,7 @@ export default function Profile({ token }) {
                         <code>{profile.user_code || profile.id}</code>
                         <button type="button" className="copy-id-btn" onClick={copyUserCode}>
                           {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                          <span>{copied ? 'Copied' : 'Copy'}</span>
+                          <span>{copied ? tr("Copied") : tr("Copy")}</span>
                         </button>
                       </div>
                     </div>
@@ -580,54 +582,54 @@ export default function Profile({ token }) {
               <div className="profile-overview-right">
                 <section className="profile-info-card">
                   <div className="profile-card-head">
-                    <h3>Personal information</h3>
+                    <h3>{tr("Personal information")}</h3>
                     <button type="button" className="card-edit-link" onClick={() => setActiveTab('details')}>
-                      Update details <ArrowUpRight size={14} aria-hidden="true" />
+                      {tr("Update details")} <ArrowUpRight size={14} aria-hidden="true" />
                     </button>
                   </div>
                   <dl className="profile-dl-grid">
                     <div>
-                      <dt>Full name</dt>
+                      <dt>{tr("Full name")}</dt>
                       <dd>{profile.name || '—'}</dd>
                     </div>
                     <div>
-                      <dt>Member code</dt>
+                      <dt>{tr("Member code")}</dt>
                       <dd>{profile.user_code || '—'}</dd>
                     </div>
                     <div>
-                      <dt>Primary skill / craft</dt>
-                      <dd>{profile.primary_skill || 'Not set'}</dd>
+                      <dt>{tr("Primary skill / craft")}</dt>
+                      <dd>{profile.primary_skill || tr("Not set")}</dd>
                     </div>
                     <div>
-                      <dt>Total experience</dt>
+                      <dt>{tr("Total experience")}</dt>
                       <dd>
-                        {Number.isFinite(profile.experience_years) ? `${profile.experience_years} years` : 'Not added'}
+                        {Number.isFinite(profile.experience_years) ? `${profile.experience_years} years` : tr("Not added")}
                       </dd>
                     </div>
                     <div>
-                      <dt>Email</dt>
+                      <dt>{tr("Email")}</dt>
                       <dd>{profile.email || '—'}</dd>
                     </div>
                     <div>
-                      <dt>Mobile number</dt>
-                      <dd>{profile.phone || 'Not added'}</dd>
+                      <dt>{tr("Mobile number")}</dt>
+                      <dd>{profile.phone || tr("Not added")}</dd>
                     </div>
                     <div>
-                      <dt>Languages</dt>
-                      <dd>{profile.language || 'Not set'}</dd>
+                      <dt>{tr("Languages")}</dt>
+                      <dd>{profile.language || tr("Not set")}</dd>
                     </div>
                     <div>
-                      <dt>About / bio</dt>
-                      <dd>{profile.bio || 'Add a short introduction'}</dd>
+                      <dt>{tr("About / bio")}</dt>
+                      <dd>{profile.bio || tr("Add a short introduction")}</dd>
                     </div>
                   </dl>
                 </section>
 
                 <section className="profile-info-card">
                   <div className="profile-card-head">
-                    <h3>Communication address</h3>
+                    <h3>{tr("Communication address")}</h3>
                     <button type="button" className="card-edit-link" onClick={() => setActiveTab('address')}>
-                      Update address <ArrowUpRight size={14} aria-hidden="true" />
+                      {tr("Update address")} <ArrowUpRight size={14} aria-hidden="true" />
                     </button>
                   </div>
                   <dl className="profile-dl-grid">
@@ -636,19 +638,19 @@ export default function Profile({ token }) {
                       <dd>{profile.address || 'Not saved yet — add once to auto-fill bookings & posts'}</dd>
                     </div>
                     <div>
-                      <dt>City / district</dt>
+                      <dt>{tr("City / district")}</dt>
                       <dd>{profile.city || '—'}</dd>
                     </div>
                     <div>
-                      <dt>State</dt>
+                      <dt>{tr("State")}</dt>
                       <dd>{profile.state || '—'}</dd>
                     </div>
                     <div>
-                      <dt>Pincode</dt>
+                      <dt>{tr("Pincode")}</dt>
                       <dd>{profile.pincode || '—'}</dd>
                     </div>
                     <div>
-                      <dt>Country</dt>
+                      <dt>{tr("Country")}</dt>
                       <dd>{profile.country || '—'}</dd>
                     </div>
                   </dl>
@@ -692,7 +694,7 @@ export default function Profile({ token }) {
               </div>
               <div className="media-editor-grid">
                 <div>
-                  <h4 className="subhead-sm">Profile photo</h4>
+                  <h4 className="subhead-sm">{tr("Profile photo")}</h4>
                   <p className="field-hint">
                     Choose a clear face photo to preview it, then click Save photo when ready.
                   </p>
@@ -710,7 +712,7 @@ export default function Profile({ token }) {
                           disabled={uploadingPhoto}
                           onClick={savePendingAvatar}
                         >
-                          {uploadingPhoto ? 'Saving…' : 'Save photo'}
+                          {uploadingPhoto ? tr("Saving…") : tr("Save photo")}
                         </button>
                         <button
                           type="button"
@@ -718,7 +720,7 @@ export default function Profile({ token }) {
                           disabled={uploadingPhoto}
                           onClick={() => setPendingAvatar(null)}
                         >
-                          Cancel
+                          {tr("Cancel")}
                         </button>
                       </div>
                     </div>
@@ -731,7 +733,7 @@ export default function Profile({ token }) {
                       onClick={() => avatarInputRef.current?.click()}
                     >
                       <Camera size={15} aria-hidden="true" />
-                      {profile.avatar_url || pendingAvatar ? 'Choose different photo' : 'Choose profile photo'}
+                      {profile.avatar_url || pendingAvatar ? tr("Choose different photo") : 'Choose profile photo'}
                     </button>
                     {profile.avatar_url && !pendingAvatar && (
                       <button
@@ -740,14 +742,14 @@ export default function Profile({ token }) {
                         disabled={uploadingPhoto}
                         onClick={removeAvatar}
                       >
-                        Remove photo
+                        {tr("Remove photo")}
                       </button>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <h4 className="subhead-sm">Cover banner</h4>
+                  <h4 className="subhead-sm">{tr("Cover banner")}</h4>
                   <p className="field-hint">Select a theme or choose an image to preview, then save.</p>
                   <input
                     ref={coverInputRef}
@@ -786,7 +788,7 @@ export default function Profile({ token }) {
                           disabled={uploadingCover}
                           onClick={() => savePendingCover(pendingCover)}
                         >
-                          {uploadingCover ? 'Saving…' : 'Save cover'}
+                          {uploadingCover ? tr("Saving…") : tr("Save cover")}
                         </button>
                         <button
                           type="button"
@@ -794,7 +796,7 @@ export default function Profile({ token }) {
                           disabled={uploadingCover}
                           onClick={() => setPendingCover(null)}
                         >
-                          Cancel
+                          {tr("Cancel")}
                         </button>
                       </div>
                     </div>
@@ -818,21 +820,21 @@ export default function Profile({ token }) {
           {activeTab === 'details' && (
             <section className="profile-info-card">
               <div className="profile-card-head">
-                <h3>Update personal details</h3>
+                <h3>{tr("Update personal details")}</h3>
               </div>
               <form className="modern-form-grid" noValidate onSubmit={personalForm.handleSubmit(savePersonal)}>
-                <FormField id="pf-name" label="Full name" required error={pErrors.name?.message}>
+                <FormField id="pf-name" label={tr("Full name")} required error={pErrors.name?.message}>
                   <input
                     id="pf-name"
                     autoComplete="name"
                     aria-invalid={Boolean(pErrors.name)}
                     className={pErrors.name ? 'is-invalid' : ''}
-                    placeholder="Your full name"
-                    {...personalForm.register('name', FORM_RULES.requiredText('Full name', 100))}
+                    placeholder={tr("Your full name")}
+                    {...personalForm.register('name', FORM_RULES.requiredText(tr("Full name"), 100))}
                   />
                 </FormField>
 
-                <FormField id="pf-skill" label="Primary skill / role" error={pErrors.primarySkill?.message}>
+                <FormField id="pf-skill" label={tr("Primary skill / role")} error={pErrors.primarySkill?.message}>
                   <input
                     id="pf-skill"
                     aria-invalid={Boolean(pErrors.primarySkill)}
@@ -844,7 +846,7 @@ export default function Profile({ token }) {
                   />
                 </FormField>
 
-                <FormField id="pf-exp" label="Total experience (years)" error={pErrors.experienceYears?.message}>
+                <FormField id="pf-exp" label={tr("Total experience (years)")} error={pErrors.experienceYears?.message}>
                   <input
                     id="pf-exp"
                     type="number"
@@ -858,7 +860,7 @@ export default function Profile({ token }) {
                   />
                 </FormField>
 
-                <FormField id="pf-lang" label="Languages" error={pErrors.language?.message}>
+                <FormField id="pf-lang" label={tr("Languages")} error={pErrors.language?.message}>
                   <input
                     id="pf-lang"
                     aria-invalid={Boolean(pErrors.language)}
@@ -872,7 +874,7 @@ export default function Profile({ token }) {
 
                 <FormField
                   id="pf-phone"
-                  label="Mobile number"
+                  label={tr("Mobile number")}
                   error={pErrors.phone?.message}
                   hint="Enter 10-digit number or +919876543210. Saved here to auto-fill booking forms."
                   className="span-full"
@@ -889,7 +891,7 @@ export default function Profile({ token }) {
                   />
                 </FormField>
 
-                <FormField id="pf-bio" label="Short bio" error={pErrors.bio?.message} className="span-full">
+                <FormField id="pf-bio" label={tr("Short bio")} error={pErrors.bio?.message} className="span-full">
                   <textarea
                     id="pf-bio"
                     rows={3}
@@ -905,7 +907,7 @@ export default function Profile({ token }) {
                 <div className="toggle-card-group span-full">
                   <label className="switch-card">
                     <div>
-                      <strong>Public phone calling</strong>
+                      <strong>{tr("Public phone calling")}</strong>
                       <small>Show my phone number on my posts &amp; skill cards for direct calls</small>
                     </div>
                     <span className="ios-switch">
@@ -916,7 +918,7 @@ export default function Profile({ token }) {
 
                   <label className="switch-card">
                     <div>
-                      <strong>Booking SMS alerts</strong>
+                      <strong>{tr("Booking SMS alerts")}</strong>
                       <small>Receive an SMS notification whenever someone sends a booking request</small>
                     </div>
                     <span className="ios-switch">
@@ -929,7 +931,7 @@ export default function Profile({ token }) {
                 <ProviderSettings call={call} phone={profile?.phone} />
                 <div className="form-footer span-full">
                   <button type="submit" className="button dark" disabled={personalForm.formState.isSubmitting}>
-                    {personalForm.formState.isSubmitting ? 'Saving…' : 'Save personal details'}
+                    {personalForm.formState.isSubmitting ? tr("Saving…") : tr("Save personal details")}
                   </button>
                 </div>
               </form>
@@ -939,47 +941,47 @@ export default function Profile({ token }) {
           {activeTab === 'address' && (
             <section className="profile-info-card">
               <div className="profile-card-head">
-                <h3>Communication address</h3>
+                <h3>{tr("Communication address")}</h3>
               </div>
               <p className="field-hint">
                 Saved address details are linked to your Member Code <strong>{profile.user_code}</strong> and auto-fill
                 Request Booking &amp; Post forms.
               </p>
               <form className="modern-form-grid" noValidate onSubmit={addressForm.handleSubmit(saveAddress)}>
-                <FormField id="addr-line" label="Full address" required error={aErrors.address?.message} className="span-full">
+                <FormField id="addr-line" label={tr("Full address")} required error={aErrors.address?.message} className="span-full">
                   <input
                     id="addr-line"
                     autoComplete="street-address"
                     aria-invalid={Boolean(aErrors.address)}
                     className={aErrors.address ? 'is-invalid' : ''}
                     placeholder="House / street / mohalla / landmark"
-                    {...addressForm.register('address', FORM_RULES.requiredText('Address', 300))}
+                    {...addressForm.register('address', FORM_RULES.requiredText(tr("Address"), 300))}
                   />
                 </FormField>
 
-                <FormField id="addr-city" label="City / district" required error={aErrors.city?.message}>
+                <FormField id="addr-city" label={tr("City / district")} required error={aErrors.city?.message}>
                   <input
                     id="addr-city"
                     autoComplete="address-level2"
                     aria-invalid={Boolean(aErrors.city)}
                     className={aErrors.city ? 'is-invalid' : ''}
                     placeholder="e.g. Sitapur, Lucknow"
-                    {...addressForm.register('city', FORM_RULES.requiredText('City', 100))}
+                    {...addressForm.register('city', FORM_RULES.requiredText(tr("City"), 100))}
                   />
                 </FormField>
 
-                <FormField id="addr-state" label="State" required error={aErrors.state?.message}>
+                <FormField id="addr-state" label={tr("State")} required error={aErrors.state?.message}>
                   <input
                     id="addr-state"
                     autoComplete="address-level1"
                     aria-invalid={Boolean(aErrors.state)}
                     className={aErrors.state ? 'is-invalid' : ''}
                     placeholder="e.g. Uttar Pradesh"
-                    {...addressForm.register('state', FORM_RULES.requiredText('State', 100))}
+                    {...addressForm.register('state', FORM_RULES.requiredText(tr("State"), 100))}
                   />
                 </FormField>
 
-                <FormField id="addr-pin" label="Pincode" required error={aErrors.pincode?.message}>
+                <FormField id="addr-pin" label={tr("Pincode")} required error={aErrors.pincode?.message}>
                   <input
                     id="addr-pin"
                     type="text"
@@ -992,20 +994,20 @@ export default function Profile({ token }) {
                   />
                 </FormField>
 
-                <FormField id="addr-country" label="Country" required error={aErrors.country?.message}>
+                <FormField id="addr-country" label={tr("Country")} required error={aErrors.country?.message}>
                   <input
                     id="addr-country"
                     autoComplete="country-name"
                     aria-invalid={Boolean(aErrors.country)}
                     className={aErrors.country ? 'is-invalid' : ''}
                     placeholder="e.g. India"
-                    {...addressForm.register('country', FORM_RULES.requiredText('Country', 100))}
+                    {...addressForm.register('country', FORM_RULES.requiredText(tr("Country"), 100))}
                   />
                 </FormField>
 
                 <div className="form-footer span-full">
                   <button type="submit" className="button dark" disabled={addressForm.formState.isSubmitting}>
-                    {addressForm.formState.isSubmitting ? 'Saving…' : 'Save address'}
+                    {addressForm.formState.isSubmitting ? tr("Saving…") : tr("Save address")}
                   </button>
                 </div>
               </form>
@@ -1015,20 +1017,20 @@ export default function Profile({ token }) {
           {activeTab === 'experience' && (
             <section className="profile-info-card">
               <div className="profile-card-head">
-                <h3>Add work experience</h3>
+                <h3>{tr("Add work experience")}</h3>
               </div>
               <form className="modern-form-grid" noValidate onSubmit={expForm.handleSubmit(addExperience)}>
-                <FormField id="exp-title" label="Work / skill role" required error={eErrors.title?.message}>
+                <FormField id="exp-title" label={tr("Work / skill role")} required error={eErrors.title?.message}>
                   <input
                     id="exp-title"
                     aria-invalid={Boolean(eErrors.title)}
                     className={eErrors.title ? 'is-invalid' : ''}
                     placeholder="e.g. Senior Electrician"
-                    {...expForm.register('title', FORM_RULES.requiredText('Work / skill role', 100))}
+                    {...expForm.register('title', FORM_RULES.requiredText(tr("Work / skill role"), 100))}
                   />
                 </FormField>
 
-                <FormField id="exp-years" label="Years of experience" required error={eErrors.years?.message}>
+                <FormField id="exp-years" label={tr("Years of experience")} required error={eErrors.years?.message}>
                   <input
                     id="exp-years"
                     type="number"
@@ -1145,7 +1147,7 @@ export default function Profile({ token }) {
                     return (
                       <div className={`day-card ${daySlots.length ? 'has-slots' : ''}`} key={dayName}>
                         <div className="day-card-head">
-                          <strong>{SHORT_DAYS[dayIdx]}</strong>
+                          <strong>{tr(SHORT_DAYS[dayIdx])}</strong>
                           <span>{daySlots.length ? `${daySlots.length} active` : 'Off'}</span>
                         </div>
                         {daySlots.length === 0 ? (
@@ -1185,7 +1187,7 @@ export default function Profile({ token }) {
                       label="Day"
                       value={day}
                       onChange={setDay}
-                      options={DAYS.map((x, i) => ({ value: String(i), label: x }))}
+                      options={DAYS.map((x, i) => ({ value: String(i), label: tr(x) }))}
                     />
                   </label>
                   <label>
@@ -1259,7 +1261,7 @@ export default function Profile({ token }) {
                     </div>
                     <div className="row-actions">
                       <button type="button" onClick={() => unblock(x.blocked_id)}>
-                        Unblock
+                        {tr("Unblock")}
                       </button>
                     </div>
                   </div>

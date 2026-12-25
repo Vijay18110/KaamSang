@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { SkillFields, skillOptions } from './skill-fields';
 import { apiFetch, friendlyError } from './auth-client';
 import { useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import { ArrowUpRight, BriefcaseBusiness, Edit3, MapPin, PauseCircle, PlayCircle
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 export default function Manage({ token }) {
+  const { tr } = useLanguage();
   const [listings, setListings] = useState([]);
   const [posts, setPosts] = useState([]);
   const [edit, setEdit] = useState(null);
@@ -173,26 +175,26 @@ export default function Manage({ token }) {
   return (
     <DashboardShell
       section="posts"
-      title="My Posts"
-      description="Manage your published skills, open kaam posts, pricing, and availability."
+      title={tr("My Posts")}
+      description={tr("Manage your published skills, open kaam posts, pricing, and availability.")}
       headerAction={
         <div className="dashboard-quick-ctas">
           <Link href="/?action=post" className="button dark small">
             <Plus size={15} aria-hidden="true" />
-            Post a kaam
+            {tr("Post a kaam")}
           </Link>
           <Link href="/?action=listing" className="button outline small">
             <Sparkles size={15} aria-hidden="true" />
-            Add skill
+            {tr("Add skill")}
           </Link>
         </div>
       }
       stats={
         !loading
           ? [
-              { label: 'Skills', value: listings.length },
-              { label: 'Kaam', value: posts.length },
-              { label: 'Live', value: posts.filter((x) => x.status === 'published').length },
+              { label: tr("Skills"), value: listings.length },
+              { label: tr("Kaam"), value: posts.length },
+              { label: tr("Live"), value: posts.filter((x) => x.status === 'published').length },
             ]
           : null
       }
@@ -210,15 +212,15 @@ export default function Manage({ token }) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search skills & kaam by title, area, or pincode..."
-          aria-label="Search your posts"
+          aria-label={tr("Search your posts")}
         />
       </div>
 
       <div className="segmented-tabs" role="tablist" aria-label="Filter posts">
         {[
-          ['all', 'All', filteredListings.length + filteredPosts.length],
-          ['skills', 'My skills', filteredListings.length],
-          ['kaam', 'My kaam', filteredPosts.length],
+          ['all', tr("All"), filteredListings.length + filteredPosts.length],
+          ['skills', tr("My skills"), filteredListings.length],
+          ['kaam', tr("My kaam"), filteredPosts.length],
         ].map(([key, label, count]) => (
           <button
             key={key}
@@ -235,20 +237,20 @@ export default function Manage({ token }) {
       </div>
 
       {loading ? (
-        <p className="activity-empty">Loading your posts…</p>
+        <p className="activity-empty">{tr("Loading your posts…")}</p>
       ) : (
         <>
           {(tab === 'all' || tab === 'skills') && (
             <section className="activity-section">
               <h3>
-                <Sparkles size={16} aria-hidden="true" /> My skills
+                <Sparkles size={16} aria-hidden="true" /> {tr("My skills")}
               </h3>
               {filteredListings.length === 0 ? (
                 <div className="empty-inline-card">
-                  <p className="activity-empty">{qNorm ? 'No matching skills.' : 'You have not added a skill yet.'}</p>
+                  <p className="activity-empty">{qNorm ? tr("No matching skills.") : tr("You have not added a skill yet.")}</p>
                   {!qNorm && (
                     <Link href="/?action=listing" className="button outline small">
-                      <Sparkles size={14} aria-hidden="true" /> Add your skill
+                      <Sparkles size={14} aria-hidden="true" /> {tr("Add your skill")}
                     </Link>
                   )}
                 </div>
@@ -266,12 +268,12 @@ export default function Manage({ token }) {
                         <img src={base+'/listings/'+x.id+'/photo?v='+x.photo_id} alt={x.title} style={{width:'100%',maxHeight:180,objectFit:'contain'}} />
                       )}
                       <label className="button outline small">
-                        {x.photo_id ? 'Replace photo' : 'Add photo'}
+                        {x.photo_id ? tr("Replace photo") : tr("Add photo")}
                         <input type="file" accept="image/jpeg,image/webp,image/png" className="sr-only" disabled={busy}
                           onChange={e=>{const file=e.target.files[0];e.target.value='';if(file)savePhoto(x.id,file);}}/>
                       </label>
                       {x.photo_id && <button type="button" className="button outline small" disabled={busy}
-                        onClick={()=>savePhoto(x.id,null)}>Remove photo</button>}
+                        onClick={()=>savePhoto(x.id,null)}>{tr("Remove photo")}</button>}
                       <h3>{x.title}</h3>
                       <small>
                         <MapPin size={12} aria-hidden="true" />{' '}
@@ -282,14 +284,14 @@ export default function Manage({ token }) {
                       </strong>
                       <div className="row-actions">
                         <Link href={`/skill/${encodeURIComponent(x.id)}`} className="button outline small" style={{ minBlockSize: '2rem', padding: '0.25rem 0.65rem' }}>
-                          Public page <ArrowUpRight size={13} aria-hidden="true" />
+                          {tr("Public page")} <ArrowUpRight size={13} aria-hidden="true" />
                         </Link>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => startEdit('listing', x)}
                         >
-                          <Edit3 size={13} aria-hidden="true" /> Edit
+                          <Edit3 size={13} aria-hidden="true" /> {tr("Edit")}
                         </button>
                         <button
                           type="button"
@@ -300,11 +302,11 @@ export default function Manage({ token }) {
                         >
                           {x.status === 'paused' ? (
                             <>
-                              <PlayCircle size={13} aria-hidden="true" /> Resume
+                              <PlayCircle size={13} aria-hidden="true" /> {tr("Resume")}
                             </>
                           ) : (
                             <>
-                              <PauseCircle size={13} aria-hidden="true" /> Pause
+                              <PauseCircle size={13} aria-hidden="true" /> {tr("Pause")}
                             </>
                           )}
                         </button>
@@ -319,14 +321,14 @@ export default function Manage({ token }) {
           {(tab === 'all' || tab === 'kaam') && (
             <section className="activity-section">
               <h3>
-                <BriefcaseBusiness size={16} aria-hidden="true" /> My kaam posts
+                <BriefcaseBusiness size={16} aria-hidden="true" /> {tr("My kaam posts")}
               </h3>
               {filteredPosts.length === 0 ? (
                 <div className="empty-inline-card">
-                  <p className="activity-empty">{qNorm ? 'No matching kaam posts.' : 'You have not posted kaam yet.'}</p>
+                  <p className="activity-empty">{qNorm ? tr("No matching kaam posts.") : tr("You have not posted kaam yet.")}</p>
                   {!qNorm && (
                     <Link href="/?action=post" className="button dark small">
-                      <Plus size={14} aria-hidden="true" /> Post a kaam
+                      <Plus size={14} aria-hidden="true" /> {tr("Post a kaam")}
                     </Link>
                   )}
                 </div>
@@ -349,14 +351,14 @@ export default function Manage({ token }) {
                       {x.can_manage && (
                         <div className="row-actions">
                           <Link href={`/kaam/${encodeURIComponent(x.id)}`} className="button outline small" style={{ minBlockSize: '2rem', padding: '0.25rem 0.65rem' }}>
-                            Public page <ArrowUpRight size={13} aria-hidden="true" />
+                            {tr("Public page")} <ArrowUpRight size={13} aria-hidden="true" />
                           </Link>
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => startEdit('post', x)}
                           >
-                            <Edit3 size={13} aria-hidden="true" /> Edit
+                            <Edit3 size={13} aria-hidden="true" /> {tr("Edit")}
                           </button>
                           {x.status === 'published' ? (
                             <button
@@ -364,7 +366,7 @@ export default function Manage({ token }) {
                               disabled={busy}
                               onClick={() => update('post', x.id, { status: 'closed' })}
                             >
-                              Close
+                              {tr("Close")}
                             </button>
                           ) : (
                             <button
@@ -372,7 +374,7 @@ export default function Manage({ token }) {
                               disabled={busy}
                               onClick={() => update('post', x.id, { status: 'published' })}
                             >
-                              Reopen
+                              {tr("Reopen")}
                             </button>
                           )}
                         </div>
@@ -390,61 +392,61 @@ export default function Manage({ token }) {
         open={Boolean(edit)}
         onClose={() => setEdit(null)}
         eyebrow="UPDATE"
-        title={edit?.type === 'listing' ? 'Edit skill listing' : 'Edit kaam post'}
+        title={edit?.type === 'listing' ? tr("Edit skill listing") : tr("Edit kaam post")}
         className="wide-form-dialog"
         idPrefix="edit-post-modal"
       >
         {edit && (
           <form className="wide-form-grid" noValidate onSubmit={handleSubmit(save)}>
-            <FormField id="ed-title" label="Title" required error={errors.title?.message}>
+            <FormField id="ed-title" label={tr("Title")} required error={errors.title?.message}>
               <input
                 id="ed-title"
                 aria-invalid={Boolean(errors.title)}
                 className={errors.title ? 'is-invalid' : ''}
-                {...register('title', FORM_RULES.requiredText('Title', 100))}
+                {...register('title', FORM_RULES.requiredText(tr("Title"), 100))}
               />
             </FormField>
 
-            <FormField id="ed-category" label="Category" required error={errors.category?.message}>
+            <FormField id="ed-category" label={tr("Category")} required error={errors.category?.message}>
               <input
                 id="ed-category"
                 aria-invalid={Boolean(errors.category)}
                 className={errors.category ? 'is-invalid' : ''}
-                {...register('category', FORM_RULES.requiredText('Category', 100))}
+                {...register('category', FORM_RULES.requiredText(tr("Category"), 100))}
               />
             </FormField>
 
-            <FormField id="ed-address" label="Full address / locality" required error={errors.address?.message} className="span-full">
+            <FormField id="ed-address" label={tr("Full address / locality")} required error={errors.address?.message} className="span-full">
               <input
                 id="ed-address"
                 autoComplete="street-address"
                 aria-invalid={Boolean(errors.address)}
                 className={errors.address ? 'is-invalid' : ''}
-                {...register('address', FORM_RULES.requiredText('Address', 300))}
+                {...register('address', FORM_RULES.requiredText(tr("Address"), 300))}
               />
             </FormField>
 
-            <FormField id="ed-city" label="City / district" required error={errors.city?.message}>
+            <FormField id="ed-city" label={tr("City / district")} required error={errors.city?.message}>
               <input
                 id="ed-city"
                 autoComplete="address-level2"
                 aria-invalid={Boolean(errors.city)}
                 className={errors.city ? 'is-invalid' : ''}
-                {...register('city', FORM_RULES.requiredText('City', 100))}
+                {...register('city', FORM_RULES.requiredText(tr("City"), 100))}
               />
             </FormField>
 
-            <FormField id="ed-state" label="State" required error={errors.state?.message}>
+            <FormField id="ed-state" label={tr("State")} required error={errors.state?.message}>
               <input
                 id="ed-state"
                 autoComplete="address-level1"
                 aria-invalid={Boolean(errors.state)}
                 className={errors.state ? 'is-invalid' : ''}
-                {...register('state', FORM_RULES.requiredText('State', 100))}
+                {...register('state', FORM_RULES.requiredText(tr("State"), 100))}
               />
             </FormField>
 
-            <FormField id="ed-pincode" label="Pincode" required error={errors.pincode?.message}>
+            <FormField id="ed-pincode" label={tr("Pincode")} required error={errors.pincode?.message}>
               <input
                 id="ed-pincode"
                 type="text"
@@ -456,19 +458,19 @@ export default function Manage({ token }) {
               />
             </FormField>
 
-            <FormField id="ed-country" label="Country" required error={errors.country?.message}>
+            <FormField id="ed-country" label={tr("Country")} required error={errors.country?.message}>
               <input
                 id="ed-country"
                 autoComplete="country-name"
                 aria-invalid={Boolean(errors.country)}
                 className={errors.country ? 'is-invalid' : ''}
-                {...register('country', FORM_RULES.requiredText('Country', 100))}
+                {...register('country', FORM_RULES.requiredText(tr("Country"), 100))}
               />
             </FormField>
 
             <FormField
               id="ed-amount"
-              label={edit.type === 'listing' ? 'Rate in ₹' : 'Budget in ₹'}
+              label={edit.type === 'listing' ? tr("Rate in ₹") : tr("Budget in ₹")}
               required
               error={errors.rateOrBudget?.message}
             >
@@ -479,20 +481,20 @@ export default function Manage({ token }) {
                 step="any"
                 aria-invalid={Boolean(errors.rateOrBudget)}
                 className={errors.rateOrBudget ? 'is-invalid' : ''}
-                {...register('rateOrBudget', FORM_RULES.amount(edit.type === 'listing' ? 'Rate' : 'Budget'))}
+                {...register('rateOrBudget', FORM_RULES.amount(edit.type === 'listing' ? tr("Rate") : tr("Budget")))}
               />
             </FormField>
 
             {edit.type === 'listing' && (
               <>
-                <FormField id="ed-ratetype" label="Rate type" required error={errors.rateType?.message}>
+                <FormField id="ed-ratetype" label={tr("Rate type")} required error={errors.rateType?.message}>
                   <Controller
                     name="rateType"
                     control={control}
                     rules={{ required: 'Rate type is required' }}
                     render={({ field }) => (
                       <Select
-                        label="Rate type"
+                        label={tr("Rate type")}
                         value={field.value}
                         onChange={field.onChange}
                         options={['hour', 'day', 'project', 'month'].map((x) => ({
@@ -517,7 +519,7 @@ export default function Manage({ token }) {
                   />
                 </FormField>
 
-                <FormField id="ed-exp-note" label="Experience highlight (optional)" error={errors.experienceNote?.message}>
+                <FormField id="ed-exp-note" label={tr("Experience highlight (optional)")} error={errors.experienceNote?.message}>
                   <input
                     id="ed-exp-note"
                     aria-invalid={Boolean(errors.experienceNote)}
@@ -536,19 +538,19 @@ export default function Manage({ token }) {
               </>
             )}
 
-            {edit.type !== 'listing' && (<><FormField id="job-deadline" label="Apply by (India time)">
+            {edit.type !== 'listing' && (<><FormField id="job-deadline" label={tr("Apply by (India time)")}>
                 <input id="job-deadline" type="date" {...register('applyBy')} />
               </FormField>
-              <FormField id="job-question" label="Screening question (optional)" className="span-full">
-                <input id="job-question" maxLength={300} placeholder="What similar work have you done?" {...register('screeningQuestion')} />
+              <FormField id="job-question" label={tr("Screening question (optional)")} className="span-full">
+                <input id="job-question" maxLength={300} placeholder={tr("What similar work have you done?")} {...register('screeningQuestion')} />
               </FormField></>)}
-            <FormField id="ed-desc" label="Description" required error={errors.description?.message} className="span-full">
+            <FormField id="ed-desc" label={tr("Description")} required error={errors.description?.message} className="span-full">
               <textarea
                 id="ed-desc"
                 rows={2}
                 aria-invalid={Boolean(errors.description)}
                 className={errors.description ? 'is-invalid' : ''}
-                {...register('description', FORM_RULES.requiredText('Description', 2000))}
+                {...register('description', FORM_RULES.requiredText(tr("Description"), 2000))}
               />
             </FormField>
 
@@ -559,10 +561,10 @@ export default function Manage({ token }) {
 
             <div className="card-actions span-full">
               <button className="button dark small" disabled={busy} type="submit">
-                {busy ? 'Saving…' : 'Save changes'}
+                {busy ? tr("Saving…") : tr("Save changes")}
               </button>
               <button type="button" onClick={() => setEdit(null)}>
-                Cancel
+                {tr("Cancel")}
               </button>
             </div>
           </form>

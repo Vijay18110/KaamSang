@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '../../language';
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -30,6 +31,7 @@ import {
 } from '../../public-shared';
 
 export default function PublicSkillDetailPage() {
+  const { tr } = useLanguage();
   const params = useParams();
   const listingId = decodeURIComponent(String(params?.id || ''));
   const [data, setData] = useState(null);
@@ -54,7 +56,7 @@ export default function PublicSkillDetailPage() {
     fetch(`${API_BASE}/listings/${encodeURIComponent(listingId)}`)
       .then(async (res) => {
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Skill listing not found');
+        if (!res.ok) throw new Error(json.error || tr("Skill listing not found"));
         if (alive) setData(json);
       })
       .catch((err) => {
@@ -80,16 +82,16 @@ export default function PublicSkillDetailPage() {
   const statusInfo = availabilityMeta(avail?.status);
 
   return (
-    <AppShell activeNav="" title={listing ? listing.title : 'Skill Details'}>
+    <AppShell activeNav="" title={listing ? listing.title : tr("Skill Details")}>
       <div className="pub-main">
         <div className="pub-breadcrumb">
           <Link href="/" className="pub-back-link">
             <ArrowLeft size={15} aria-hidden="true" />
-            <span>Back to Explore</span>
+            <span>{tr("Back to Explore")}</span>
           </Link>
           {listing && (
             <CopyShareBar
-              shareTitle={`${listing.title} by ${provider?.name || 'Worker'} on KaamSang`}
+              shareTitle={`${listing.title} by ${provider?.name || tr("Worker")} on KaamSang`}
               shareUrlPath={publicSkillHref(listing.id)}
               codeToCopy={provider?.user_code}
             />
@@ -107,10 +109,10 @@ export default function PublicSkillDetailPage() {
         ) : error || !listing ? (
           <div className="pub-error-card">
             <Sparkles size={28} aria-hidden="true" />
-            <h1>Skill listing not found</h1>
+            <h1>{tr("Skill listing not found")}</h1>
             <p>{error || 'This skill page may be unavailable or removed.'}</p>
             <Link href="/" className="button dark small">
-              Browse Workers &amp; Kaam
+              {tr("Browse Workers & Kaam")}
             </Link>
           </div>
         ) : (
@@ -135,7 +137,7 @@ export default function PublicSkillDetailPage() {
 
                 <div className="pub-price-banner">
                   <div>
-                    <small>Service Rate</small>
+                    <small>{tr("Service Rate")}</small>
                     <strong>₹{Number(listing.rate || 0).toLocaleString('en-IN')}</strong>
                     <span> / {listing.rate_type}</span>
                   </div>
@@ -149,7 +151,7 @@ export default function PublicSkillDetailPage() {
 
                 <div className="pub-facts-grid">
                   <div className="pub-fact">
-                    <small>Base Location</small>
+                    <small>{tr("Base Location")}</small>
                     <strong>
                       <MapPin size={14} aria-hidden="true" />
                       {[listing.address, listing.locality, listing.city, listing.state, listing.pincode, listing.country]
@@ -158,7 +160,7 @@ export default function PublicSkillDetailPage() {
                     </strong>
                   </div>
                   <div className="pub-fact">
-                    <small>Rate Basis</small>
+                    <small>{tr("Rate Basis")}</small>
                     <strong>
                       <Clock size={14} aria-hidden="true" />
                       Per {listing.rate_type}
@@ -167,13 +169,13 @@ export default function PublicSkillDetailPage() {
                 </div>
 
                 <div className="pub-subsection">
-                  <h2>About This Skill &amp; Kaam Scope</h2>
+                  <h2>{tr("About This Skill & Kaam Scope")}</h2>
                   {listing.photo_id && <img alt={listing.title} src={API_BASE+'/listings/'+listing.id+'/photo?v='+listing.photo_id}
               style={{maxWidth:'100%',maxHeight:360,objectFit:'contain'}} />}
             <p className="pub-bio">{listing.description}</p>
                   {listing.experience_note && (
                     <p className="pub-muted-note">
-                      <strong>Experience highlight:</strong> {listing.experience_note}
+                      <strong>{tr("Experience highlight:")}</strong> {listing.experience_note}
                     </p>
                   )}
                 </div>
@@ -182,7 +184,7 @@ export default function PublicSkillDetailPage() {
                 {listing.service_radius_km && <p>Travel distance · {listing.service_radius_km} km</p>}
                 {Array.isArray(listing.service_areas) && listing.service_areas.length > 0 && (
                   <div className="pub-subsection">
-                    <h3>Areas Covered</h3>
+                    <h3>{tr("Areas Covered")}</h3>
                     <div className="detail-area-chips">
                       {listing.service_areas.map((a) => (
                         <span key={a}>{a}</span>
@@ -194,7 +196,7 @@ export default function PublicSkillDetailPage() {
                 <div className="pub-action-bar">
                   {isOwner ? (
                     <Link href="/dashboard/posts" className="button dark small">
-                      Edit Skill in Dashboard
+                      {tr("Edit Skill in Dashboard")}
                     </Link>
                   ) : (
                     <>
@@ -204,7 +206,7 @@ export default function PublicSkillDetailPage() {
                         disabled={isUnavailable}
                         onClick={() => openAction('booking', listing)}
                       >
-                        <span>{isUnavailable ? 'Currently Unavailable' : 'Request Booking'}</span>
+                        <span>{isUnavailable ? tr("Currently Unavailable") : tr("Request Booking")}</span>
                         {!isUnavailable && <ArrowRight size={15} aria-hidden="true" />}
                       </button>
                       <button
@@ -214,7 +216,7 @@ export default function PublicSkillDetailPage() {
                         onClick={() => openAction('contact', listing)}
                       >
                         <MessageSquare size={15} aria-hidden="true" />
-                        <span>Request Contact</span>
+                        <span>{tr("Request Contact")}</span>
                       </button>
                       <button
                         type="button"
@@ -222,7 +224,7 @@ export default function PublicSkillDetailPage() {
                         onClick={() => openAction('report', { id: listing.id, _targetType: 'listing' })}
                       >
                         <Flag size={14} aria-hidden="true" />
-                        <span>Report</span>
+                        <span>{tr("Report")}</span>
                       </button>
                     </>
                   )}
@@ -232,12 +234,12 @@ export default function PublicSkillDetailPage() {
               <section className="pub-panel-card">
                 <div className="pub-panel-head-row">
                   <div>
-                    <h2>Worker Slots, Availability &amp; Booked Windows</h2>
-                    <p className="pub-muted-note">Check weekly hours and reserved slots before booking.</p>
+                    <h2>{tr("Worker Slots, Availability & Booked Windows")}</h2>
+                    <p className="pub-muted-note">{tr("Check weekly hours and reserved slots before booking.")}</p>
                   </div>
                   {provider && (
                     <Link href={publicProfileHref(provider.user_code || provider.id)} className="button outline small">
-                      All Worker Details
+                      {tr("All Worker Details")}
                     </Link>
                   )}
                 </div>
@@ -249,7 +251,7 @@ export default function PublicSkillDetailPage() {
               </section>
 
               <section className="pub-panel-card">
-                <h2>Customer Reviews</h2>
+                <h2>{tr("Customer Reviews")}</h2>
                 <ReviewsSection reviews={reviews} ratingSummary={ratingSummary} />
               </section>
             </div>
@@ -268,7 +270,7 @@ export default function PublicSkillDetailPage() {
                     <div>
                       <small className="pub-role-kicker">
                         <ShieldCheck size={13} aria-hidden="true" />
-                        Skill Provider
+                        {tr("Skill Provider")}
                       </small>
                       <h3>
                         <Link href={publicProfileHref(provider.user_code || provider.id)} className="pub-entity-link">
@@ -297,12 +299,12 @@ export default function PublicSkillDetailPage() {
 
                   <div className="pub-poster-actions">
                     <Link href={publicProfileHref(provider.user_code || provider.id)} className="button dark small">
-                      View Full Public Profile
+                      {tr("View Full Public Profile")}
                     </Link>
                     {!isUnavailable && provider.phone && /^\+[1-9]\d{7,14}$/.test(provider.phone) && (
                       <a href={`tel:${provider.phone}`} className="button outline small">
                         <Phone size={14} aria-hidden="true" />
-                        Call {provider.phone}
+                        {tr("Call")} {provider.phone}
                       </a>
                     )}
                   </div>

@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '../language';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -83,6 +84,7 @@ const TABS = [
 ];
 
 export default function ThemeBuilderPage() {
+  const { tr } = useLanguage();
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [activeTab, setActiveTab] = useState('colors');
   const [autoSave, setAutoSave] = useState(true);
@@ -230,7 +232,7 @@ export default function ThemeBuilderPage() {
   return (
     <AppShell
       activeNav="theme"
-      title="Theme Studio"
+      title={tr("Theme Studio")}
       headerExtra={
         <button
           type="button"
@@ -577,8 +579,8 @@ export default function ThemeBuilderPage() {
                     </div>
                     <div className="tb-segmented">
                       {[
-                        { id: 'light', label: 'Light' },
-                        { id: 'dark', label: 'Dark' },
+                        { id: 'light', label: tr("Light") },
+                        { id: 'dark', label: tr("Dark") },
                         { id: 'light dark', label: 'Auto' },
                       ].map((mode) => (
                         <button
@@ -723,7 +725,7 @@ export default function ThemeBuilderPage() {
 
                   <button type="button" className="button dark small" onClick={handleCopyExport}>
                     {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    <span>{copied ? 'Copied' : 'Copy Output'}</span>
+                    <span>{copied ? tr("Copied") : 'Copy Output'}</span>
                   </button>
 
                   <button type="button" className="button outline small" onClick={handleDownloadJson}>
@@ -822,7 +824,7 @@ export default function ThemeBuilderPage() {
 
               <div className="tb-preview-actions">
                 <button type="button" className="button dark small" onClick={handleSaveNow}>
-                  Apply for kaam
+                  {tr("Apply for kaam")}
                 </button>
                 <button type="button" className="button outline small" onClick={() => setActiveTab('fonts')}>
                   Switch Fonts
@@ -831,10 +833,10 @@ export default function ThemeBuilderPage() {
             </article>
 
             <div className="tb-preview-dock" aria-hidden="true">
-              <span className="is-on">Explore</span>
-              <span>Activity</span>
-              <span>My Posts</span>
-              <span>Profile</span>
+              <span className="is-on">{tr("Explore")}</span>
+              <span>{tr("Activity")}</span>
+              <span>{tr("My Posts")}</span>
+              <span>{tr("Profile")}</span>
             </div>
           </aside>
         </section>

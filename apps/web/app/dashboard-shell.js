@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 
 import { Activity, ArrowUpRight, BriefcaseBusiness, Layers, Sparkles } from 'lucide-react';
 import AppShell from './app-shell';
@@ -14,6 +15,7 @@ export default function DashboardShell({
   headerAction = null,
   children,
 }) {
+  const { tr } = useLanguage();
   return (
     <AppShell activeNav={section} title={title} unreadCount={unreadCount}>
       <div className="ks-pulse-page">
@@ -21,7 +23,7 @@ export default function DashboardShell({
           <div>
             <span className="ks-pulse-eyebrow">
               <Activity size={13} aria-hidden="true" />
-              KAAM BHI, KAAMGAR BHI
+              {tr("KAAM BHI, KAAMGAR BHI")}
             </span>
             <h1>{title}</h1>
             <p>{description}</p>

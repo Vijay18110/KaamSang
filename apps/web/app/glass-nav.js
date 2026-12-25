@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 
 import { useRouter } from 'next/navigation';
 import { Activity, Building2, ClipboardList, Compass, UserRound, Users } from 'lucide-react';
@@ -13,6 +14,7 @@ const NAV_ITEMS = [
 ];
 
 export default function GlassNav({ active = 'explore', unreadCount = 0, onNavigate }) {
+  const { tr } = useLanguage();
   const router = useRouter();
   const activeIndex = NAV_ITEMS.findIndex((item) => item.key === active);
   const resolvedIndex = activeIndex >= 0 ? activeIndex : 0;
@@ -37,7 +39,7 @@ export default function GlassNav({ active = 'explore', unreadCount = 0, onNaviga
     <div className="glass-dock-wrap">
       <nav
         className="glass-dock"
-        aria-label="Bottom navigation"
+        aria-label={tr("Bottom navigation")}
         style={{ '--active-index': resolvedIndex, '--item-count': NAV_ITEMS.length }}
       >
         {activeIndex >= 0 && (
@@ -56,7 +58,7 @@ export default function GlassNav({ active = 'explore', unreadCount = 0, onNaviga
               type="button"
               className={`glass-dock-item ${isActive ? 'is-active' : ''}`}
               aria-current={isActive ? 'page' : undefined}
-              data-tip={item.tip}
+              data-tip={tr(item.tip)}
               onClick={() => handleClick(item)}
             >
               <span className="glass-dock-icon">
@@ -67,7 +69,7 @@ export default function GlassNav({ active = 'explore', unreadCount = 0, onNaviga
                   </span>
                 )}
               </span>
-              <span className="glass-dock-label">{item.label}</span>
+              <span className="glass-dock-label">{tr(item.label)}</span>
             </button>
           );
         })}

@@ -124,3 +124,9 @@ The API simulates checkout without keys outside production. With `NODE_ENV=produ
 The Vercel API uses `GET /payments/razorpay/config` for the public key and `GET /payments/quote` for pricing. The web client requests a Razorpay order for `booking_checkout` or `balance_settlement`, checks the quoted INR amount in paise, opens hosted checkout and submits the proof with the internal payment ID to `/payments/razorpay/verify`. Only the server verifies payment. Cancellation and failure reports go to `/payments/razorpay/fail`. No Razorpay secret belongs in the web environment.
 
 Use `node --test apps/web/test/razorpay.test.mjs` for simulated checks. Never test with a live card or UPI account. If verification loses connectivity, retry in the same tab without refreshing. The proof is held in memory only. After a reload check Activity and reconcile any debits before creating another order. For the local API, use `NEXT_PUBLIC_API_URL=/api/v1` and the local provider configuration above.
+
+### Interface language
+
+Use the हिन्दी / English button in the web header to switch without navigating away. English is the default. The browser remembers the choice under `ks-ui-language` and shares it between open tabs on the same origin. Profile languages describe what a member speaks and remain separate. User-written posts, names and messages retain their original text.
+
+Add Hindi labels in `apps/web/app/hi.json` and call `tr` from `useLanguage()` for display text. Keep API values and identifiers unchanged. Run `node --test apps/web/test/*.test.mjs` from the repository root.

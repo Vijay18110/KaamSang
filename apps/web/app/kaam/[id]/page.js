@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '../../language';
 import { applicationClosed } from '../../deadline';
 
 import Link from 'next/link';
@@ -33,6 +34,7 @@ import {
 } from '../../public-shared';
 
 export default function PublicKaamDetailPage() {
+  const { tr } = useLanguage();
   const params = useParams();
   const postId = decodeURIComponent(String(params?.id || ''));
   const [data, setData] = useState(null);
@@ -57,7 +59,7 @@ export default function PublicKaamDetailPage() {
     fetch(`${API_BASE}/work-posts/${encodeURIComponent(postId)}`)
       .then(async (res) => {
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Kaam post not found');
+        if (!res.ok) throw new Error(json.error || tr("Kaam post not found"));
         if (alive) setData(json);
       })
       .catch((err) => {
@@ -90,12 +92,12 @@ export default function PublicKaamDetailPage() {
       : 0;
 
   return (
-    <AppShell activeNav="" title={post ? post.title : 'Kaam Details'}>
+    <AppShell activeNav="" title={post ? post.title : tr("Kaam Details")}>
       <div className="pub-main">
         <div className="pub-breadcrumb">
           <Link href="/" className="pub-back-link">
             <ArrowLeft size={15} aria-hidden="true" />
-            <span>Back to Explore</span>
+            <span>{tr("Back to Explore")}</span>
           </Link>
           {post && (
             <CopyShareBar
@@ -117,10 +119,10 @@ export default function PublicKaamDetailPage() {
         ) : error || !post ? (
           <div className="pub-error-card">
             <BriefcaseBusiness size={28} aria-hidden="true" />
-            <h1>Kaam post not found</h1>
+            <h1>{tr("Kaam post not found")}</h1>
             <p>{error || 'This kaam post may have been removed or the link is incorrect.'}</p>
             <Link href="/" className="button dark small">
-              Explore Active Kaam
+              {tr("Explore Active Kaam")}
             </Link>
           </div>
         ) : (
@@ -139,13 +141,13 @@ export default function PublicKaamDetailPage() {
                       {post.status !== 'published'
                         ? post.status
                         : avail?.status === 'unavailable'
-                        ? 'Hirer Unavailable'
-                        : 'Accepting Applications'}
+                        ? tr("Hirer Unavailable")
+                        : tr("Accepting Applications")}
                     </span>
                     <span className="detail-meta-chip">{post.work_type}</span>
                   </div>
                   {post.created_at && (
-                    <span className="pub-muted-note">Posted {formatRelativeDate(post.created_at)}</span>
+                    <span className="pub-muted-note">{tr("Posted")} {formatRelativeDate(post.created_at)}</span>
                   )}
                 </div>
 
@@ -153,7 +155,7 @@ export default function PublicKaamDetailPage() {
 
                 <div className="pub-price-banner">
                   <div>
-                    <small>Kaam Budget / Pay</small>
+                    <small>{tr("Kaam Budget / Pay")}</small>
                     <strong>₹{Number(post.budget || 0).toLocaleString('en-IN')}</strong>
                     <span> / {post.work_type}</span>
                   </div>
@@ -169,7 +171,7 @@ export default function PublicKaamDetailPage() {
                   <div className="pub-slot-meter-head">
                     <strong>
                       <CalendarClock size={15} aria-hidden="true" />
-                      Openings &amp; Applicant Slots
+                      {tr("Openings & Applicant Slots")}
                     </strong>
                     <span>
                       {slotSummary.filled_slots} filled · {slotSummary.applications_count} applications received
@@ -182,7 +184,7 @@ export default function PublicKaamDetailPage() {
 
                 <div className="pub-facts-grid">
                   <div className="pub-fact">
-                    <small>Location</small>
+                    <small>{tr("Location")}</small>
                     <strong>
                       <MapPin size={14} aria-hidden="true" />
                       {[post.address, post.locality, post.city, post.state, post.pincode, post.country]
@@ -191,32 +193,32 @@ export default function PublicKaamDetailPage() {
                     </strong>
                   </div>
                   <div className="pub-fact">
-                    <small>Kaam Type</small>
+                    <small>{tr("Kaam Type")}</small>
                     <strong>
                       <Clock size={14} aria-hidden="true" />
                       {post.work_type}
                     </strong>
                   </div>
                   <div className="pub-fact">
-                    <small>Team Size Needed</small>
+                    <small>{tr("Team Size Needed")}</small>
                     <strong>
                       <Users size={14} aria-hidden="true" />
                       {slotSummary.headcount} {slotSummary.headcount === 1 ? 'person' : 'people'}
                     </strong>
                   </div>
                   <div className="pub-fact">
-                    <small>Negotiation</small>
+                    <small>{tr("Negotiation")}</small>
                     <strong>
                       <CheckCircle2 size={14} aria-hidden="true" />
                       {post.work_type === 'full-time'
-                        ? 'Direct application & offer'
-                        : 'Application or direct booking with terms'}
+                        ? tr("Direct application & offer")
+                        : tr("Application or direct booking with terms")}
                     </strong>
                   </div>
                 </div>
 
                 <div className="pub-subsection">
-                  <h2>Complete Kaam Description</h2>
+                  <h2>{tr("Complete Kaam Description")}</h2>
                   <p className="pub-bio">{post.description}</p>
                 </div>
 
@@ -235,11 +237,11 @@ export default function PublicKaamDetailPage() {
                         onClick={() => openAction('apply', post)}
                       >
                         <span>
-                          {applicationClosed(post) ? 'Applications Closed' : !isUnavailable
-                            ? 'Apply for This Kaam'
+                          {applicationClosed(post) ? tr("Applications Closed") : !isUnavailable
+                            ? tr("Apply for This Kaam")
                             : post.status !== 'published'
-                            ? 'Applications Closed'
-                            : 'Hirer Unavailable'}
+                            ? tr("Applications Closed")
+                            : tr("Hirer Unavailable")}
                         </span>
                         {!applicationClosed(post) && !isUnavailable && <ArrowRight size={15} aria-hidden="true" />}
                       </button>
@@ -251,7 +253,7 @@ export default function PublicKaamDetailPage() {
                           onClick={() => openAction('booking-work', post)}
                         >
                           <CalendarClock size={15} aria-hidden="true" />
-                          <span>Request Booking Slot</span>
+                          <span>{tr("Request Booking Slot")}</span>
                         </button>
                       )}
                       <button
@@ -260,7 +262,7 @@ export default function PublicKaamDetailPage() {
                         onClick={() => openAction('report', { id: post.id, _targetType: 'work_post' })}
                       >
                         <Flag size={14} aria-hidden="true" />
-                        <span>Report Kaam</span>
+                        <span>{tr("Report Kaam")}</span>
                       </button>
                     </>
                   )}
@@ -271,14 +273,14 @@ export default function PublicKaamDetailPage() {
               <section className="pub-panel-card">
                 <div className="pub-panel-head-row">
                   <div>
-                    <h2>Hirer Schedule &amp; Contact Hours</h2>
+                    <h2>{tr("Hirer Schedule & Contact Hours")}</h2>
                     <p className="pub-muted-note">
                       Weekly availability slots set by {poster?.name || 'the hirer'} for coordination.
                     </p>
                   </div>
                   {poster && (
                     <Link href={publicProfileHref(poster.user_code || poster.id)} className="button outline small">
-                      Full Profile &amp; Slots
+                      {tr("Full Profile & Slots")}
                     </Link>
                   )}
                 </div>
@@ -287,7 +289,7 @@ export default function PublicKaamDetailPage() {
 
               {/* Reviews */}
               <section className="pub-panel-card">
-                <h2>Reviews for {poster?.name || 'Hirer'}</h2>
+                <h2>Reviews for {poster?.name || tr("Hirer")}</h2>
                 <ReviewsSection
                   reviews={reviews}
                   ratingSummary={ratingSummary}
@@ -311,7 +313,7 @@ export default function PublicKaamDetailPage() {
                     <div>
                       <small className="pub-role-kicker">
                         <ShieldCheck size={13} aria-hidden="true" />
-                        Posted By
+                        {tr("Posted By")}
                       </small>
                       <h3>
                         <Link href={publicProfileHref(poster.user_code || poster.id)} className="pub-entity-link">
@@ -344,12 +346,12 @@ export default function PublicKaamDetailPage() {
 
                   <div className="pub-poster-actions">
                     <Link href={publicProfileHref(poster.user_code || poster.id)} className="button dark small">
-                      View Full Public Profile
+                      {tr("View Full Public Profile")}
                     </Link>
                     {!isUnavailable && poster.phone && /^\+[1-9]\d{7,14}$/.test(poster.phone) && (
                       <a href={`tel:${poster.phone}`} className="button outline small">
                         <Phone size={14} aria-hidden="true" />
-                        Call {poster.phone}
+                        {tr("Call")} {poster.phone}
                       </a>
                     )}
                   </div>
@@ -360,7 +362,7 @@ export default function PublicKaamDetailPage() {
                 <section className="pub-panel-card">
                   <small className="pub-role-kicker">
                     <Building2 size={13} aria-hidden="true" />
-                    Hiring Organization
+                    {tr("Hiring Organization")}
                   </small>
                   <h3>{organization.name}</h3>
                   <span className="pub-muted-note">

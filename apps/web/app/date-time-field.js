@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
@@ -22,6 +23,7 @@ export default function DateTimeField({
   required = false,
   defaultTime = '09:00',
 }) {
+  const { tr } = useLanguage();
   const id = useId();
   const root = useRef(null);
   const trigger = useRef(null);
@@ -312,7 +314,7 @@ export default function DateTimeField({
                   trigger.current?.focus();
                 }}
               >
-                Done
+                {tr("Done")}
               </button>
             </div>
           </div>,

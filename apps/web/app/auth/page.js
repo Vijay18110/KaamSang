@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '../language';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -6,6 +7,7 @@ import AppShell from '../app-shell';
 import AuthShowcase from '../auth-showcase';
 
 export default function AuthPage() {
+  const { tr } = useLanguage();
   const router = useRouter();
   const [initialMode, setInitialMode] = useState('login');
 
@@ -24,7 +26,7 @@ export default function AuthPage() {
   }, [router]);
 
   return (
-    <AppShell activeNav="" title={initialMode === 'register' ? 'Create Account' : 'Sign In'}>
+    <AppShell activeNav="" title={initialMode === 'register' ? tr("Create Account") : tr("Sign In")}>
       <div className="ks-auth-page-wrap">
         <AuthShowcase
           initialMode={initialMode}

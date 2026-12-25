@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import PaymentMode from './payment-mode';
 import { settleBalance } from './checkout';
 import { apiFetch, friendlyError } from './auth-client';
@@ -13,6 +14,7 @@ import { Bell, CalendarCheck, CheckCheck, Clock, Compass, CreditCard, History, M
 const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 export default function Activity({ token }) {
+  const { tr } = useLanguage();
   const [data, setData] = useState(null);
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
@@ -239,32 +241,32 @@ export default function Activity({ token }) {
   return (
     <DashboardShell
       section="activity"
-      title="My activity"
-      description="Follow your notifications, applications, bookings, and conversations in one place."
+      title={tr("My activity")}
+      description={tr("Follow your notifications, applications, bookings, and conversations in one place.")}
       unreadCount={unreadCount}
       stats={
         data
           ? [
-              { label: 'Bookings', value: data.bookings.length, note: 'Work agreements' },
-              { label: 'Applications', value: data.applications.length, note: 'Kaam in motion' },
-              { label: 'Contact requests', value: data.contacts.length, note: 'Direct connections' },
+              { label: tr("Bookings"), value: data.bookings.length, note: tr("Work agreements") },
+              { label: tr("Applications"), value: data.applications.length, note: 'Kaam in motion' },
+              { label: tr("Contact requests"), value: data.contacts.length, note: tr("Direct connections") },
             ]
           : null
       }
       chart={
         data
           ? {
-              title: 'Booking pipeline',
+              title: tr("Booking pipeline"),
               items: [
-                { label: 'Requested', value: data.bookings.filter((x) => x.status === 'requested').length },
-                { label: 'Negotiating', value: data.bookings.filter((x) => x.status === 'negotiating').length },
+                { label: tr("Requested"), value: data.bookings.filter((x) => x.status === 'requested').length },
+                { label: tr("Negotiating"), value: data.bookings.filter((x) => x.status === 'negotiating').length },
                 {
-                  label: 'Active',
+                  label: tr("Active"),
                   value: data.bookings.filter((x) => ['confirmed', 'in_progress'].includes(x.status)).length,
                 },
-                { label: 'Completed', value: data.bookings.filter((x) => x.status === 'completed').length },
+                { label: tr("Completed"), value: data.bookings.filter((x) => x.status === 'completed').length },
                 {
-                  label: 'Closed / Cancelled',
+                  label: tr("Closed / Cancelled"),
                   value: data.bookings.filter((x) => ['cancelled', 'declined'].includes(x.status)).length,
                 },
               ],
@@ -289,19 +291,19 @@ export default function Activity({ token }) {
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search name, KS code…"
+          placeholder={tr("Search name, KS code…")}
           aria-label="Search activity by name, member code, or keyword"
         />
       </div>
 
       <div className="segmented-tabs" role="tablist" aria-label="Filter activity sections">
         {[
-          ['all', 'All', null],
-          ['bookings', 'Bookings', data?.bookings.length ?? 0],
-          ['applications', 'Applications', data?.applications.length ?? 0],
-          ['contacts', 'Contacts', data?.contacts.length ?? 0],
-          ['payments', 'Payments', payments.length],
-          ['notifications', 'Alerts', unreadCount || notifications.length],
+          ['all', tr("All"), null],
+          ['bookings', tr("Bookings"), data?.bookings.length ?? 0],
+          ['applications', tr("Applications"), data?.applications.length ?? 0],
+          ['contacts', tr("Contacts"), data?.contacts.length ?? 0],
+          ['payments', tr("Payments"), payments.length],
+          ['notifications', tr("Alerts"), unreadCount || notifications.length],
         ].map(([key, label, count]) => (
           <button
             key={key}
@@ -318,23 +320,23 @@ export default function Activity({ token }) {
       </div>
 
       {!data ? (
-        <p className="activity-empty">Loading activity…</p>
+        <p className="activity-empty">{tr("Loading activity…")}</p>
       ) : (
         <>
           {showSection('notifications') && (
             <section className="activity-section">
               <div className="section-header-row">
                 <h3>
-                  <Bell size={16} aria-hidden="true" /> Notifications
+                  <Bell size={16} aria-hidden="true" /> {tr("Notifications")}
                 </h3>
                 {unreadCount > 0 && (
                   <button type="button" className="text-link-btn" onClick={markAllRead}>
-                    <CheckCheck size={14} aria-hidden="true" /> Mark all read
+                    <CheckCheck size={14} aria-hidden="true" /> {tr("Mark all read")}
                   </button>
                 )}
               </div>
               {filteredNotifications.length === 0 ? (
-                <p className="activity-empty">{qNorm ? 'No matching notifications.' : 'No notifications yet.'}</p>
+                <p className="activity-empty">{qNorm ? 'No matching notifications.' : tr("No notifications yet.")}</p>
               ) : (
                 filteredNotifications.map((n) => (
                   <div className={`activity-row ${!n.read ? 'is-unread' : ''}`} key={n.id}>
@@ -342,7 +344,7 @@ export default function Activity({ token }) {
                       <p className="row-title">{n.type.replaceAll('_', ' ')}</p>
                       <small>
                         <span className={`status-pill ${n.read ? 'muted' : 'active'}`}>
-                          {n.read ? 'Read' : 'Unread'}
+                          {n.read ? tr("Read") : tr("Unread")}
                         </span>
                         {n.sms_status && n.sms_status !== 'not_enabled'
                           ? ` · SMS: ${n.sms_status.replaceAll('_', ' ')}`
@@ -352,7 +354,7 @@ export default function Activity({ token }) {
                     {!n.read && (
                       <div className="row-actions">
                         <button type="button" onClick={() => action(`/notifications/${n.id}/read`, {})}>
-                          Mark read
+                          {tr("Mark read")}
                         </button>
                       </div>
                     )}
@@ -365,7 +367,7 @@ export default function Activity({ token }) {
           {showSection('bookings') && (
             <section className="activity-section">
               <h3>
-                <CalendarCheck size={16} aria-hidden="true" /> Bookings
+                <CalendarCheck size={16} aria-hidden="true" /> {tr("Bookings")}
               </h3>
               {filteredBookings.length === 0 ? (
                 <div className="empty-inline-card">
@@ -385,7 +387,7 @@ export default function Activity({ token }) {
                       </p>
                       {(x.counterparty_name || x.counterparty_code) && (
                         <small>
-                          With: <strong>{x.counterparty_name || 'Member'}</strong>
+                          With: <strong>{x.counterparty_name || tr("Member")}</strong>
                           {x.counterparty_code ? ` (${x.counterparty_code})` : ''}
                         </small>
                       )}
@@ -433,10 +435,10 @@ export default function Activity({ token }) {
                     </div>
                     <div className="row-actions">
                       <button type="button" data-tip="View status timeline" onClick={() => openHistory(x.id)}>
-                        <History size={13} aria-hidden="true" /> History
+                        <History size={13} aria-hidden="true" /> {tr("History")}
                       </button>
                       <button type="button" data-tip="Open booking messages" onClick={() => openThread(x.id)}>
-                        <MessageSquare size={13} aria-hidden="true" /> Chat
+                        <MessageSquare size={13} aria-hidden="true" /> {tr("Chat")}
                       </button>
                       {x.allow_negotiation !== false &&
                         ['requested', 'negotiating'].includes(x.status) &&
@@ -453,7 +455,7 @@ export default function Activity({ token }) {
                               })
                             }
                           >
-                            Propose terms
+                            {tr("Propose terms")}
                           </button>
                         )}
                       {x.status === 'negotiating' &&
@@ -469,7 +471,7 @@ export default function Activity({ token }) {
                                 })
                               }
                             >
-                              Accept terms
+                              {tr("Accept terms")}
                             </button>
                             <button
                               type="button"
@@ -479,7 +481,7 @@ export default function Activity({ token }) {
                                 })
                               }
                             >
-                              Decline terms
+                              {tr("Decline terms")}
                             </button>
                           </>
                         )}
@@ -491,13 +493,13 @@ export default function Activity({ token }) {
                               className="btn-primary-sm"
                               onClick={() => action(`/bookings/${x.id}/respond`, { status: 'confirmed' })}
                             >
-                              Confirm
+                              {tr("Confirm")}
                             </button>
                             <button
                               type="button"
                               onClick={() => action(`/bookings/${x.id}/respond`, { status: 'declined' })}
                             >
-                              Decline
+                              {tr("Decline")}
                             </button>
                           </>
                         )}
@@ -507,7 +509,7 @@ export default function Activity({ token }) {
                           className="btn-primary-sm"
                           onClick={() => action(`/bookings/${x.id}/transition`, { status: 'in_progress' })}
                         >
-                          Start work
+                          {tr("Start work")}
                         </button>
                       )}
                       {x.worker_id === me?.id && x.status === 'in_progress' && (
@@ -516,12 +518,12 @@ export default function Activity({ token }) {
                           className="btn-primary-sm"
                           onClick={() => action(`/bookings/${x.id}/transition`, { status: 'completed' })}
                         >
-                          Complete
+                          {tr("Complete")}
                         </button>
                       )}
                       {x.status === 'completed' && (
                         <button type="button" onClick={() => setReview({ id: x.id, rating: '5', text: '' })}>
-                          <Star size={13} aria-hidden="true" /> Review
+                          <Star size={13} aria-hidden="true" /> {tr("Review")}
                         </button>
                       )}
                       {Number(x.balance_due) > 0 &&
@@ -534,13 +536,13 @@ export default function Activity({ token }) {
                               setSettleTarget(x);
                             }}
                           >
-                            <CreditCard size={13} aria-hidden="true" /> Pay balance ₹
+                            <CreditCard size={13} aria-hidden="true" /> {tr("Pay balance ₹")}
                             {Number(x.balance_due).toLocaleString('en-IN')}
                           </button>
                         )}
                       {['requested', 'negotiating', 'confirmed'].includes(x.status) && (
                         <button type="button" onClick={() => setCancellation({ id: x.id, reason: '' })}>
-                          Cancel
+                          {tr("Cancel")}
                         </button>
                       )}
                     </div>
@@ -553,7 +555,7 @@ export default function Activity({ token }) {
           {showSection('applications') && (
             <section className="activity-section">
               <h3>
-                <Users size={16} aria-hidden="true" /> Applications
+                <Users size={16} aria-hidden="true" /> {tr("Applications")}
               </h3>
               {selected.length > 0 && (
                 <button className="button dark small" type="button" disabled={shortlisting} onClick={shortlistSelected}>
@@ -584,7 +586,7 @@ export default function Activity({ token }) {
                       </p>
                       {(x.counterparty_name || x.counterparty_code) && (
                         <small>
-                          Member: <strong>{x.counterparty_name || 'Account'}</strong>
+                          Member: <strong>{x.counterparty_name || tr("Account")}</strong>
                           {x.counterparty_code ? ` (${x.counterparty_code})` : ''}
                         </small>
                       )}
@@ -600,19 +602,19 @@ export default function Activity({ token }) {
                             className="btn-primary-sm"
                             onClick={() => action(`/applications/${x.id}/offer-response`, { status: 'accepted' })}
                           >
-                            Accept offer
+                            {tr("Accept offer")}
                           </button>
                           <button
                             type="button"
                             onClick={() => action(`/applications/${x.id}/offer-response`, { status: 'declined' })}
                           >
-                            Decline offer
+                            {tr("Decline offer")}
                           </button>
                         </>
                       )}
                       {x.user_id === me?.id && ['submitted', 'viewed', 'shortlisted', 'offered'].includes(x.status) && (
                         <button type="button" onClick={() => action(`/applications/${x.id}/withdraw`, {})}>
-                          Withdraw
+                          {tr("Withdraw")}
                         </button>
                       )}
                       {x.can_manage && x.status === 'accepted' && (
@@ -639,7 +641,7 @@ export default function Activity({ token }) {
                           type="button"
                           onClick={() => action(`/applications/${x.id}/respond`, { status: 'shortlisted' })}
                         >
-                          Shortlist
+                          {tr("Shortlist")}
                         </button>
                       )}
                       {x.can_manage && x.status === 'shortlisted' && (
@@ -648,7 +650,7 @@ export default function Activity({ token }) {
                           className="btn-primary-sm"
                           onClick={() => action(`/applications/${x.id}/respond`, { status: 'offered' })}
                         >
-                          Send offer
+                          {tr("Send offer")}
                         </button>
                       )}
                       {x.can_manage && ['submitted', 'viewed', 'shortlisted'].includes(x.status) && (
@@ -656,7 +658,7 @@ export default function Activity({ token }) {
                           type="button"
                           onClick={() => action(`/applications/${x.id}/respond`, { status: 'rejected' })}
                         >
-                          Reject
+                          {tr("Reject")}
                         </button>
                       )}
                     </div>
@@ -669,7 +671,7 @@ export default function Activity({ token }) {
           {showSection('contacts') && (
             <section className="activity-section">
               <h3>
-                <MessageSquare size={16} aria-hidden="true" /> Contact requests
+                <MessageSquare size={16} aria-hidden="true" /> {tr("Contact requests")}
               </h3>
               {filteredContacts.length === 0 ? (
                 <p className="activity-empty">{qNorm ? 'No matching contact requests.' : 'No contact requests yet.'}</p>
@@ -680,7 +682,7 @@ export default function Activity({ token }) {
                       <p className="row-title">{x.message}</p>
                       {(x.counterparty_name || x.counterparty_code) && (
                         <small>
-                          Member: <strong>{x.counterparty_name || 'Account'}</strong>
+                          Member: <strong>{x.counterparty_name || tr("Account")}</strong>
                           {x.counterparty_code ? ` (${x.counterparty_code})` : ''}
                         </small>
                       )}
@@ -702,7 +704,7 @@ export default function Activity({ token }) {
                             type="button"
                             onClick={() => action(`/contact-requests/${x.id}/respond`, { status: 'declined' })}
                           >
-                            Decline
+                            {tr("Decline")}
                           </button>
                         </>
                       )}
@@ -720,10 +722,10 @@ export default function Activity({ token }) {
           {showSection('payments') && (
             <section className="activity-section">
               <h3>
-                <CreditCard size={16} aria-hidden="true" /> Payment receipts
+                <CreditCard size={16} aria-hidden="true" /> {tr("Payment receipts")}
               </h3>
               {payments.length === 0 ? (
-                <p className="activity-empty">No payment receipts yet.</p>
+                <p className="activity-empty">{tr("No payment receipts yet.")}</p>
               ) : (
                 payments.map((p) => (
                   <div className="activity-row" key={p.id}>
@@ -733,9 +735,9 @@ export default function Activity({ token }) {
                       </p>
                       <small>
                         <span className="pay-pill">
-                          {p.payment_mode === 'full_advance' ? 'Full advance' :
-                           p.payment_mode === 'balance_settlement' ? 'Balance' : 'Platform fee'}
-                          {' · '}{p.status || 'Unconfirmed'}
+                          {p.payment_mode === 'full_advance' ? tr("Full advance") :
+                           p.payment_mode === 'balance_settlement' ? tr("Balance") : tr("Platform fee")}
+                          {' · '}{p.status || tr("Unconfirmed")}
                         </span>
                         <span> · ₹{Number(p.amount_paid_now || 0).toLocaleString('en-IN')}
                           {p.payment_method && ' · '+p.payment_method.toUpperCase()}
@@ -756,7 +758,7 @@ export default function Activity({ token }) {
       <ModalDialog
         open={Boolean(settleTarget)}
         onClose={() => setSettleTarget(null)}
-        eyebrow="SETTLE BALANCE"
+        eyebrow={tr("SETTLE BALANCE")}
         title="Pay remaining booking balance"
         idPrefix="settle-modal"
       >
@@ -848,7 +850,7 @@ export default function Activity({ token }) {
             </div>
             <form className="chat-compose" onSubmit={sendMessage}>
               <input
-                aria-label="Message"
+                aria-label={tr("Message")}
                 placeholder="Write a message..."
                 value={message}
                 required
@@ -875,13 +877,13 @@ export default function Activity({ token }) {
         {offer && (
           <form className="booking-form" onSubmit={sendOffer}>
             <DateTimeField
-              label="Start"
+              label={tr("Start")}
               required
               value={offer.start}
               onChange={(value) => setOffer({ ...offer, start: value })}
             />
             <DateTimeField
-              label="End"
+              label={tr("End")}
               required
               value={offer.end}
               onChange={(value) => setOffer({ ...offer, end: value })}
@@ -1020,13 +1022,13 @@ export default function Activity({ token }) {
               />
             </label>
             <DateTimeField
-              label="Start"
+              label={tr("Start")}
               required
               value={assignment.start}
               onChange={(value) => setAssignment({ ...assignment, start: value })}
             />
             <DateTimeField
-              label="End"
+              label={tr("End")}
               required
               value={assignment.end}
               onChange={(value) => setAssignment({ ...assignment, end: value })}

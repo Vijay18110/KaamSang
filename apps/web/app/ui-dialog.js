@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './language';
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
@@ -49,6 +50,7 @@ export default function ModalDialog({
   idPrefix = 'modal',
   ariaLabel,
 }) {
+  const { tr } = useLanguage();
   const dialogRef = useRef(null);
   const titleId = `${idPrefix}-title`;
 
@@ -149,8 +151,8 @@ export default function ModalDialog({
           <button
             type="button"
             className="ks-modal-close"
-            aria-label="Close dialog"
-            data-tip="Close (Esc)"
+            aria-label={tr("Close dialog")}
+            data-tip={tr("Close (Esc)")}
             data-tip-pos="left"
             onClick={requestClose}
           >
