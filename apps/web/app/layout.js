@@ -1,3 +1,6 @@
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/noto-sans-devanagari';
 import { RequestProgress } from './loading-state';
 import { LanguageProvider } from './language';
 import './styles.css';

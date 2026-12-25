@@ -1,6 +1,12 @@
 export const THEME_STORAGE_KEY = 'ks-theme-v1';
 export const THEME_CHANGE_EVENT = 'ks-theme-change';
 
+const bundled = ['DM Sans', 'Plus Jakarta Sans', 'Noto Sans Devanagari'];
+function fontStack(name) {
+  const family = bundled.includes(name) ? name + ' Variable' : name;
+  return `'${family}', 'Noto Sans Devanagari Variable', system-ui, sans-serif`;
+}
+
 export const FONT_OPTIONS = [
   { id: 'Inter', label: 'Inter', category: 'Pulse Studio Sans', weights: '400;500;600;700;800' },
   { id: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans', category: 'Editorial UI', weights: '400;500;600;700;800' },
@@ -77,11 +83,11 @@ export const DEFAULT_THEME = {
   heroStart: '#2d2970',
   heroEnd: '#145a4f',
   // Typography
-  bodyFont: 'Inter',
-  headingFont: 'Inter',
+  bodyFont: 'DM Sans',
+  headingFont: 'Plus Jakarta Sans',
   fontScale: 1,
   headingTracking: -0.04,
-  headingWeight: 700,
+  headingWeight: 800,
   // Appearance & Surfaces
   radiusScale: 1,
   borderWidth: 1,
@@ -334,9 +340,9 @@ export function buildThemeCssVariables(rawTheme) {
       lg: `0 22px 52px rgb(${isDark ? '0 0 0 / 0.56' : '16 24 40 / 0.16'})`,
     },
     elevated: {
-      sm: `0 6px 20px rgb(${isDark ? '0 0 0 / 0.36' : `${brandRgb} / 0.09`}), 0 2px 6px rgb(16 24 40 / ${isDark ? 0.25 : 0.05})`,
-      md: `0 12px 30px rgb(${isDark ? '0 0 0 / 0.45' : `${brandRgb} / 0.14`}), 0 3px 8px rgb(16 24 40 / ${isDark ? 0.3 : 0.08})`,
-      lg: `0 24px 58px rgb(${isDark ? '0 0 0 / 0.65' : `${brandRgb} / 0.2`})`,
+      sm: '0 2px 0 var(--border-strong), 0 5px 12px rgb(15 23 55 / .07)',
+      md: `0 3px 0 var(--border-strong), 0 12px 26px rgb(14 22 55 / ${isDark ? .36 : .10})`,
+      lg: `0 4px 0 var(--border-strong), 0 20px 46px rgb(14 22 55 / ${isDark ? .6 : .17})`,
     },
     dramatic: {
       sm: `0 10px 28px rgb(${isDark ? '0 0 0 / 0.5' : `${brandRgb} / 0.16`})`,
@@ -429,8 +435,8 @@ export function buildThemeCssVariables(rawTheme) {
     '--radius-lg': `${(1 * t.radiusScale).toFixed(3)}rem`,
     '--border-width': `${t.borderWidth}px`,
     '--glass-blur': `${t.glassBlur}px`,
-    '--font-body': `'${t.bodyFont}', system-ui, -apple-system, sans-serif`,
-    '--font-heading': `'${t.headingFont}', system-ui, -apple-system, sans-serif`,
+    '--font-body': fontStack(t.bodyFont),
+    '--font-heading': fontStack(t.headingFont),
     '--font-scale': `${t.fontScale}`,
     '--heading-tracking': `${t.headingTracking}em`,
     '--heading-weight': `${t.headingWeight}`,
@@ -442,7 +448,8 @@ export function buildThemeCssVariables(rawTheme) {
 
 export function ensureGoogleFontsLoaded(headingFont, bodyFont) {
   if (typeof document === 'undefined') return;
-  const families = new Set([headingFont, bodyFont, 'Inter', 'Plus Jakarta Sans'].filter(Boolean));
+  const families = new Set([headingFont, bodyFont].filter(name => name && !bundled.includes(name)));
+  if (!families.size) return;
   const specs = Array.from(families).map((name) => {
     const match = FONT_OPTIONS.find((item) => item.id === name);
     const weights = match?.weights || '400;500;600;700';

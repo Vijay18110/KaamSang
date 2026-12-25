@@ -40,7 +40,6 @@ import {
   Heart,
   HeartHandshake,
   Laptop,
-  Layers,
   LayoutGrid,
   List,
   LocateFixed,
@@ -1190,19 +1189,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="ks-pulse-art" aria-hidden="true">
-                <div className="ks-pulse-orbit" />
-                <div className="ks-pulse-art-tile">
-                  <Layers size={48} strokeWidth={1.2} />
-                </div>
-                <span className="ks-pulse-art-chip">
-                  <BriefcaseBusiness size={20} />
-                </span>
-                <span className="ks-pulse-art-chip">
-                  <Users size={20} />
-                </span>
-                <span className="ks-pulse-art-dot" />
-              </div>
+
             </div>
 
             <aside className="ks-pulse-focus">
